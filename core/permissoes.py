@@ -10,7 +10,7 @@
 # Rota dos módulos abaixo que não estiver no mapa fica BLOQUEADA para quem não é superusuário.
 # Ao criar uma tela nova, acrescente a rota aqui (o teste core.tests avisa se faltar).
 
-MODULOS_PROTEGIDOS = ("cadastros", "comercial", "financeiro", "relatorios")
+MODULOS_PROTEGIDOS = ("cadastros", "comercial", "financeiro", "relatorios", "contabil")
 
 
 def _titulo(acao):
@@ -159,6 +159,29 @@ PERMISSOES = {
     "relatorios:cmv_relatorio": "relatorios.ver_gerencial",
     "relatorios:dre": "relatorios.ver_gerencial",
     "relatorios:juros_multas": "relatorios.ver_gerencial",
+
+    # ---------------- Contabilidade ----------------
+    "contabil:plano_contas": "contabil.view_contacontabil",
+    "contabil:conta_criar": "contabil.add_contacontabil",
+    "contabil:conta_editar": "contabil.change_contacontabil",
+    "contabil:conta_inativar": "contabil.change_contacontabil",
+    "contabil:conta_excluir": "contabil.delete_contacontabil",
+    "contabil:vinculo_categorias": "contabil.change_contacontabil",
+    "contabil:configuracao": "contabil.change_configuracaocontabil",
+    "contabil:lancamento_criar": "contabil.add_lancamentocontabil",
+    "contabil:lancamento_detalhe": "contabil.view_lancamentocontabil",
+    "contabil:lancamento_estornar": "contabil.estornar_lancamento",
+    "contabil:diario": "contabil.view_lancamentocontabil",
+    "contabil:razao": "contabil.view_lancamentocontabil",
+    "contabil:balancete": "contabil.view_lancamentocontabil",
+    "contabil:regras": "contabil.change_regracontabil",
+    "contabil:pendencias": "contabil.add_lancamentocontabil",
+    "contabil:pendencia_reprocessar": "contabil.add_lancamentocontabil",
+    "contabil:balanco": "contabil.view_lancamentocontabil",
+    "contabil:dre": "contabil.view_lancamentocontabil",
+    "contabil:fechamento": "contabil.view_periodocontabil",
+    "contabil:periodo_fechar": "contabil.fechar_periodo",
+    "contabil:periodo_reabrir": "contabil.fechar_periodo",
 }
 
 

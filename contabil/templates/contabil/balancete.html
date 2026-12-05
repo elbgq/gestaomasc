@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Balancete de Verificação{% endblock %}
+
+{% block content %}
+{% include "contabil/_impressao.html" %}
+<div class="container mt-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h1 class="h3 mb-0">Balancete de Verificação</h1>
+        <button type="button" class="btn btn-outline-secondary no-print" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+    </div>
+    <p class="small text-body-secondary mb-3">De {{ inicio|date:"d/m/Y" }} a {{ fim|date:"d/m/Y" }}. D = saldo devedor, C = saldo credor. As contas sintéticas (em negrito) somam as de baixo.</p>
+
+    <form method="get" class="row g-2 align-items-end mb-3 no-print">
+        {% include "contabil/_periodo.html" %}
+        <div class="col-md-3">
+            <div class="form-check mt-md-4">
+                <input class="form-check-input" type="checkbox" name="zeradas" value="1" id="f-zeradas" {% if zeradas %}checked{% endif %}>
+                <label class="form-check-label" for="f-zeradas">Mostrar contas sem movimento</label>
+            </div>
+        </div>
+        <div class="col-md-2"><button class="btn btn-outline-primary w-100">Filtrar</button></div>
+    </form>
+
+    {% if linhas %}
+    {% if fechado %}
+    <div class="alert alert-success py-2"><i class="bi bi-check2-circle"></i> Balancete conferido: débitos iguais aos créditos e saldos devedores iguais aos credores.</div>
+    {% else %}
+    <div class="alert alert-danger py-2"><i class="bi bi-exclamation-triangle"></i> O balancete não fecha. Verifique os lançamentos.</div>
+    {% endif %}
+    {% endif %}
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-dark">
+                <tr><th>Código</th><th>Conta</th><th class="text-end">Saldo anterior</th><th class="text-end">Débitos</th><th class="text-end">Créditos</th><th class="text-end">Saldo atual</th></tr>
+            </thead>
+            <tbody>
+                {% for l in linhas %}
+                <tr class="{% if l.conta.tipo == 'S' %}fw-semibold{% endif %}">
+                    <td class="font-monospace small text-nowrap">{{ l.conta.codigo }}</td>
+                    <td><span style="margin-left: calc(({{ l.conta.nivel }} - 1) * 1rem);">{% if l.conta.tipo == "A" %}<a href="{% url 'contabil:razao' %}?conta={{ l.conta.pk }}&inicio={{ inicio|date:'Y-m-d' }}&fim={{ fim|date:'Y-m-d' }}" class="text-reset">{{ l.conta.nome }}</a>{% else %}{{ l.conta.nome }}{% endif %}</span></td>
+                    <td class="text-end text-nowrap">{{ l.anterior|floatformat:"2g" }} {{ l.anterior_dc }}</td>
+                    <td class="text-end">{{ l.debitos|floatformat:"2g" }}</td>
+                    <td class="text-end">{{ l.creditos|floatformat:"2g" }}</td>
+                    <td class="text-end text-nowrap">{{ l.atual|floatformat:"2g" }} {{ l.atual_dc }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted">Nenhum lançamento até {{ fim|date:"d/m/Y" }}.</td></tr>
+                {% endfor %}
+            </tbody>
+            {% if linhas %}
+            <tfoot>
+                <tr class="fw-semibold">
+                    <td colspan="3" class="text-end">Totais do período</td>
+                    <td class="text-end">{{ total_debitos|floatformat:"2g" }}</td>
+                    <td class="text-end">{{ total_creditos|floatformat:"2g" }}</td>
+                    <td></td>
+                </tr>
+                <tr class="small">
+                    <td colspan="3" class="text-end">Soma dos saldos das contas analíticas</td>
+                    <td colspan="2" class="text-end">Devedores {{ saldos_devedores|floatformat:"2g" }} · Credores {{ saldos_credores|floatformat:"2g" }}</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+            {% endif %}
+        </table>
+    </div>
+</div>
+{% endblock %}

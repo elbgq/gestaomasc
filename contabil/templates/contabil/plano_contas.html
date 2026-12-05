@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% load permissoes %}
+
+{% block title %}Plano de contas{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+
+    <!-- Cabeçalho -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h1 class="h3 mb-0">Plano de contas</h1>
+        {% pode "contabil:conta_criar" as pode_criar %}{% if pode_criar %}<a href="{% url 'contabil:conta_criar' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> Nova conta
+        </a>{% endif %}
+    </div>
+
+    <p class="small text-body-secondary mb-3">
+        Contabilidade desde <strong>{{ config.data_inicio|date:"d/m/Y" }}</strong>
+        {% pode "contabil:configuracao" as pode_config %}{% if pode_config %}(<a href="{% url 'contabil:configuracao' %}">alterar</a>){% endif %}.
+        Contas <strong>sintéticas</strong> (em negrito) só agrupam; as <strong>analíticas</strong> recebem os lançamentos.
+        {{ total_analiticas }} conta{{ total_analiticas|pluralize }} analítica{{ total_analiticas|pluralize }} ativa{{ total_analiticas|pluralize }}.
+    </p>
+
+    {% if categorias_sem_conta %}
+    {% pode "contabil:vinculo_categorias" as pode_vinculo %}
+    <div class="alert alert-warning py-2">
+        <i class="bi bi-exclamation-triangle"></i>
+        {{ categorias_sem_conta }} categoria{{ categorias_sem_conta|pluralize }} financeira{{ categorias_sem_conta|pluralize }} sem conta contábil.
+        {% if pode_vinculo %}<a href="{% url 'contabil:vinculo_categorias' %}">Ligar agora</a>{% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Filtros -->
+    <form method="get" class="row g-2 mb-3">
+        <div class="col-md-3">
+            <select name="situacao" class="form-select">
+                <option value="ativas" {% if situacao == "ativas" %}selected{% endif %}>Contas ativas</option>
+                <option value="inativas" {% if situacao == "inativas" %}selected{% endif %}>Contas inativas</option>
+                <option value="todas" {% if situacao == "todas" %}selected{% endif %}>Todas</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select name="natureza" class="form-select">
+                <option value="">Todas as naturezas</option>
+                {% for codigo, nome in naturezas %}<option value="{{ codigo }}" {% if natureza == codigo %}selected{% endif %}>{{ nome }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4"><input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Nome ou início do código"></div>
+        <div class="col-md-2"><button class="btn btn-outline-primary w-100">Filtrar</button></div>
+    </form>
+
+    <!-- Árvore -->
+    <div class="table-responsive">
+        <table class="table table-hover align-middle plano-contas">
+            <thead class="table-dark">
+                <tr>
+                    <th>Código</th>
+                    <th>Conta</th>
+                    <th class="d-none d-md-table-cell">Natureza</th>
+                    <th class="d-none d-md-table-cell">Tipo</th>
+                    <th class="text-center d-none d-lg-table-cell">Categorias</th>
+                    <th class="text-center col-acoes">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% pode "contabil:conta_editar" as pode_editar %}
+                {% pode "contabil:conta_inativar" as pode_inativar %}
+                {% pode "contabil:conta_excluir" as pode_excluir %}
+                {% for c in contas %}
+                <tr id="conta-{{ c.pk }}" class="{% if not c.ativa %}text-body-secondary{% endif %}">
+                    <td class="text-nowrap font-monospace small">{{ c.codigo }}</td>
+                    <td>
+                        <span class="nivel-{{ c.nivel }}" style="margin-left: calc(({{ c.nivel }} - 1) * 1rem);">
+                            {% if c.sintetica %}<strong>{{ c.nome }}</strong>{% else %}{{ c.nome }}{% endif %}
+                        </span>
+                        {% if c.redutora %}<span class="badge text-bg-light border ms-1" title="Saldo ao contrário da natureza do grupo">redutora</span>{% endif %}
+                        {% if not c.ativa %}<span class="badge text-bg-secondary ms-1">inativa</span>{% endif %}
+                    </td>
+                    <td class="d-none d-md-table-cell">{{ c.get_natureza_display }}</td>
+                    <td class="d-none d-md-table-cell">{{ c.get_tipo_display }}</td>
+                    <td class="text-center d-none d-lg-table-cell">{% if c.qtd_categorias %}<span class="badge text-bg-info" title="Categorias financeiras ligadas a esta conta">{{ c.qtd_categorias }}</span>{% endif %}</td>
+                    <td class="text-center text-nowrap">
+                        {% if pode_criar and c.sintetica and c.ativa %}<a href="{% url 'contabil:conta_criar' %}?mae={{ c.pk }}" class="btn btn-sm btn-primary btn-acao" title="Nova conta abaixo desta" aria-label="Nova conta abaixo desta"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="visually-hidden">Nova conta abaixo desta</span></a>{% endif %}
+                        {% if pode_editar %}<a href="{% url 'contabil:conta_editar' c.pk %}" class="btn btn-sm btn-warning btn-acao" title="Editar" aria-label="Editar"><i class="bi bi-pencil-square" aria-hidden="true"></i><span class="visually-hidden">Editar</span></a>{% endif %}
+                        {% if pode_inativar %}
+                        <form method="post" action="{% url 'contabil:conta_inativar' c.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            {% if c.ativa %}
+                            <button type="submit" class="btn btn-sm btn-secondary btn-acao" title="Inativar" aria-label="Inativar"><i class="bi bi-slash-circle" aria-hidden="true"></i><span class="visually-hidden">Inativar</span></button>
+                            {% else %}
+                            <button type="submit" class="btn btn-sm btn-success btn-acao" title="Reativar" aria-label="Reativar"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span class="visually-hidden">Reativar</span></button>
+                            {% endif %}
+                        </form>
+                        {% endif %}
+                        {% if pode_excluir and not c.qtd_filhas %}<a href="{% url 'contabil:conta_excluir' c.pk %}" class="btn btn-sm btn-danger btn-acao" title="Excluir" aria-label="Excluir"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Excluir</span></a>{% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted">Nenhuma conta encontrada.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

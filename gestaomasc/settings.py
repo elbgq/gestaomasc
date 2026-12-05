@@ -78,6 +78,7 @@ INSTALLED_APPS = [
     'comercial.apps.ComercialConfig',
     'financeiro',
     'relatorios',
+    'contabil',
     'widget_tweaks',
     "django_extensions",
 ]

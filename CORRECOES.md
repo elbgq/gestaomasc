@@ -10,6 +10,136 @@ Depois de copiar os arquivos, rode `python manage.py migrate` (há uma migraçã
 
 ---
 
+## Contabilidade só para o Administrador (05/12/2026)
+
+**Rode `python manage.py migrate`** (migração nova: `core/0009_contabil_so_administrador`).
+
+| O que mudou | Onde |
+|---|---|
+| O módulo Contabilidade (plano de contas, lançamentos, Diário, Razão, Balancete, Balanço, DRE contábil, regras, pendências e fechamento) passa a ser só do grupo Administrador (e de superusuários). O grupo Financeiro, que até agora consultava, perde o acesso; Gerente, Vendedor e Compras/Estoque já não tinham. A migração tira as permissões do app contabil de todos os grupos que não sejam o Administrador. A contabilização automática continua acontecendo para as operações de qualquer usuário | `core/grupos.py`, `core/migrations/0009_contabil_so_administrador.py` |
+| Testes ajustados: Financeiro e Gerente recebem 403 nas telas da Contabilidade | `contabil/tests.py` |
+
+---
+
+## Contabilidade, Etapa 5: fechamento mensal, Balanço Patrimonial e DRE contábil (05/12/2026)
+
+**Rode `python manage.py migrate`** (migrações novas: `contabil/0006_fechamento_mensal`, `core/0008_permissoes_fechamento_contabil`).
+
+| O que mudou | Onde |
+|---|---|
+| Fechamento mensal: lista dos meses desde o início da contabilidade, com balancete de cada um. Fechar mostra antes o balancete do mês, o resultado e as pendências. Os meses fecham em ordem, só depois de terminados, e reabrem do último para trás, com motivo; fica registrado quem fechou e reabriu | `contabil/models.py` (`PeriodoContabil`), `contabil/periodos.py`, `contabil/views.py` (`fechamento`, `periodo_fechar`, `periodo_reabrir`), `contabil/templates/contabil/fechamento.html`, `periodo_fechar.html` |
+| Mês fechado: nenhum lançamento novo nem estorno com data dele. Lançamento automático de documento com data em mês fechado vai para o primeiro dia aberto, com a data original no histórico; documento alterado é estornado e refeito no mês aberto | `contabil/services.py` (`_conferir`), `contabil/automatico.py` (`sincronizar`) |
+| Balanço Patrimonial numa data: Ativo, Passivo e PL pela árvore do plano, com o resultado ainda não encerrado no PL e aviso se não fechar | `contabil/relatorios.py` (`balanco`), `contabil/templates/contabil/balanco.html` |
+| DRE contábil do período pelas contas do plano: receita bruta, deduções, receita líquida, custos, lucro bruto, despesas operacionais, resultado operacional, receitas e despesas financeiras, outras receitas, resultado antes do IRPJ/CSLL e resultado líquido, com % sobre a receita líquida e link para o Razão de cada conta. A DRE gerencial dos Relatórios continua como estava | `contabil/relatorios.py` (`dre`), `contabil/templates/contabil/dre.html` |
+| Permissões: fechar e reabrir exigem a permissão nova `contabil.fechar_periodo` (grupo Administrador); Financeiro consulta os meses, o Balanço e a DRE. Menu ganhou Balanço Patrimonial, DRE contábil e Fechamento mensal | `core/permissoes.py`, `core/migrations/0008_permissoes_fechamento_contabil.py`, `core/templates/partials/sidebar.html` |
+| 11 testes novos | `contabil/tests.py` |
+
+---
+
+## Contabilidade, Etapa 4: financeiro, quitações, juros e devoluções (04/12/2026)
+
+**Rode `python manage.py migrate`** (migrações novas: `contabil/0005_contabilizacao_financeiro`, `financeiro/0026_caixa_conta_contabil`) e depois `python manage.py contabilizar_historico --aplicar`, que agora também contabiliza as contas a pagar e a receber, os movimentos de caixa e as devoluções já registrados desde 01/04/2026. Rodar de novo não duplica.
+
+| O que mudou | Onde |
+|---|---|
+| Contas a pagar e a receber criadas no Financeiro (Lançamentos e contas manuais): despesa D conta da categoria / C Contas a pagar diversas; receita D Clientes a receber / C conta da categoria, na data do lançamento. Alterar, reclassificar a categoria, cancelar ou excluir estorna e refaz. Os títulos de compra, venda e devolução não geram lançamento próprio (já estão no documento) | `contabil/automatico.py` (`montar_titulo`), `contabil/signals.py` |
+| Quitação: pagamento D Fornecedores ou Contas a pagar (conforme a origem do título) e D Juros e multas pagos / C Caixa e C Descontos obtidos; recebimento D Caixa e D Descontos concedidos / C Clientes e C Juros e multas recebidos. Estorno da quitação faz o lançamento inverso. Quitação parcial: o título se divide e o lançamento acompanha | `contabil/automatico.py` (`montar_movimento`) |
+| Outros movimentos de caixa: entrada/sinal da venda (D Caixa / C Clientes), reembolsos de devolução, estorno da entrada de venda, e sangria, reforço e movimentos manuais contra 1.1.01.004 Valores em trânsito (conta nova, para o contador reclassificar). Movimento manual alterado ou excluído é estornado e refeito | `contabil/automatico.py`, `contabil/plano_padrao.py` |
+| Cada caixa do Financeiro tem uma conta contábil, ligada pelo nome (bancos e maquininhas em 1.1.01.002, aplicações em 1.1.01.003, demais em 1.1.01.001), trocável na tela de regras. Categoria ou caixa criado sem conta recebe a sugerida | `financeiro/models.py` (`Caixa.conta_contabil`), `financeiro/migrations/0026_caixa_conta_contabil.py`, `contabil/signals.py` |
+| Devolução de venda: D Devoluções de vendas / C Clientes (abatido e reembolsado) e C Adiantamentos de clientes (crédito), mais D Estoque / C CMV pelo custo do que volta à prateleira. Devolução de compra: D Fornecedores e D Adiantamentos a fornecedores (crédito) / C Estoque e C tributos a recuperar. Cancelar a devolução estorna | `contabil/automatico.py` (`montar_devolucao`), `comercial/services/devolucoes.py` |
+| Regras de contabilização: 11 papéis novos (contas a pagar e a receber, caixa, contrapartida de sangria/reforço, juros, descontos, devoluções e créditos) e a conta de cada caixa, agrupados na tela | `contabil/models.py`, `contabil/views.py` (`regras`), `contabil/templates/contabil/regras.html`, `contabil/migrations/_dados.py` |
+| Origens novas no Diário: "Conta a pagar/receber" e "Movimento de caixa" (quitações aparecem como "Quitação"). Pendências e detalhe do lançamento ligam a títulos, movimentos e devoluções | `contabil/models.py`, `contabil/automatico.py` |
+| 19 testes novos | `contabil/tests.py` |
+
+Não há transferência entre caixas no Financeiro hoje (a origem existe no cadastro, mas nenhuma tela a cria); quando houver, entra como D caixa de destino / C caixa de origem. O saldo inicial dos caixas não é lançado: entra nos saldos de abertura.
+
+---
+
+## Contabilidade, Etapa 3: lançamentos automáticos de compra, venda e CMV (04/12/2026)
+
+**Rode `python manage.py migrate`** (migrações novas: `contabil/0004_contabilizacao_automatica`, `core/0007_permissoes_regras_contabeis`). A partir daí, toda compra e toda venda finalizada com data a partir de 01/04/2026 gera o seu lançamento contábil sozinha. Para contabilizar as que já foram finalizadas antes desta versão: `python manage.py contabilizar_historico` (só mostra) e depois `python manage.py contabilizar_historico --aplicar` (grava). Rodar de novo não duplica.
+
+| O que mudou | Onde |
+|---|---|
+| Compra finalizada (à vista, parcelada ou pelas duplicatas da nota): D Estoque pelo custo, D ICMS / PIS e COFINS / IPI a recuperar quando a empresa tem o crédito (`COMPRA_CREDITOS`), C Fornecedores pelo total da nota. Data = data da compra | `contabil/automatico.py` (`montar_compra`), `comercial/views/views_compras.py` |
+| Venda finalizada (à vista ou parcelada): D Clientes pelo total, C Receita de mercadorias e C Receita de serviços pelos itens, D Descontos concedidos e C acréscimo pelo desconto/acréscimo da venda, e D CMV / C Estoque pelo CMV gravado. Um lançamento por venda, na data de emissão | `contabil/automatico.py` (`montar_venda`), `comercial/views/views_vendas.py` |
+| Venda finalizada de novo: se nada mudou, o lançamento fica; se mudou, o antigo é estornado na data dele e um novo é gravado. Venda estornada/cancelada: o lançamento é estornado. Cada documento tem no máximo um lançamento ativo | `contabil/automatico.py` (`sincronizar`) |
+| Regras de contabilização: qual conta faz cada papel (Clientes, Receita de mercadorias, CMV, Estoque, Fornecedores...), trocáveis pela tela sem mexer no código. Conta usada numa regra não pode ser excluída; inativá-la mostra aviso. Conta nova 1.1.04.003 IPI a recuperar | `contabil/models.py` (`RegraContabil`), `contabil/views.py` (`regras`), `contabil/plano_padrao.py` |
+| A contabilização nunca bloqueia a venda ou a compra: se faltar regra ou a conta estiver inativa, o documento vai para Contabilidade > Pendências, com o motivo e botão para reprocessar | `contabil/models.py` (`PendenciaContabil`), `contabil/views.py` (`pendencias`, `pendencia_reprocessar`) |
+| Configuração: opção "Contabilizar compras e vendas automaticamente" (ligada). Desligada, nada é lançado na finalização; o comando `contabilizar_historico` acerta depois | `contabil/models.py`, `contabil/forms.py`, `contabil/templates/contabil/configuracao.html` |
+| Comando `contabilizar_historico [--desde AAAA-MM-DD] [--aplicar]` para compras e vendas já registradas | `contabil/management/commands/contabilizar_historico.py` |
+| Detalhe do lançamento mostra o documento de origem com link; a tela de estorno avisa quando o lançamento é automático | `contabil/templates/contabil/lancamento_detalhe.html`, `lancamento_estornar.html` |
+| Permissões: Administrador troca as regras e vê as pendências; Financeiro consulta as regras. Menu ganhou Pendências e Regras de contabilização | `core/permissoes.py`, `core/migrations/0007_permissoes_regras_contabeis.py`, `core/templates/partials/sidebar.html`, `contabil/admin.py` |
+| 22 testes novos | `contabil/tests.py` |
+
+Quitações de títulos, entradas/sinal recebidos, juros e multas, transferências e devoluções ainda não são contabilizados (Etapa 4). Até lá, Clientes e Fornecedores acumulam o valor das vendas e compras.
+
+---
+
+## Contabilidade, Etapa 2: lançamentos, Diário, Razão e Balancete (04/12/2026)
+
+**Rode `python manage.py migrate`** (migrações novas: `contabil/0003_lancamentos`, `core/0006_permissoes_lancamentos_contabeis`). A contabilidade começa com saldo zero em 01/04/2026; os saldos de abertura podem ser lançados depois, com o tipo "Saldos de abertura". Nada muda em vendas, compras, títulos e caixa (a contabilização automática é a Etapa 3).
+
+| O que mudou | Onde |
+|---|---|
+| Modelos `LancamentoContabil` (número sequencial, data, histórico, origem, documento de origem, usuário, vínculo de estorno) e `PartidaContabil` (conta, débito ou crédito, valor, complemento). Lançamento não é alterado nem excluído | `contabil/models.py`, `contabil/migrations/0003_lancamentos.py` |
+| Serviço único de gravação: confere débitos = créditos, ao menos um débito e um crédito, contas analíticas e ativas, valor > 0 com 2 casas e data a partir do início da contabilidade; grava tudo ou nada | `contabil/services.py` (`registrar_lancamento`) |
+| Estorno: lançamento novo com débitos e créditos invertidos, data igual ou posterior à do original, motivo opcional; o original fica marcado como estornado. Não estorna duas vezes nem estorna um estorno. Passa mesmo se a conta foi inativada depois | `contabil/services.py` (`estornar_lancamento`), `contabil/views.py` (`lancamento_estornar`) |
+| Tela "Novo lançamento": linhas com conta, débito, crédito e complemento; aceita 1.234,56; soma e mostra a diferença enquanto se digita; "Mais uma linha"; tipo Manual ou Saldos de abertura | `contabil/forms.py`, `contabil/templates/contabil/lancamento_form.html` |
+| Livro Diário (período e origem), Razão (saldo anterior, movimento, contrapartida, saldo acumulado D/C; numa sintética soma as de baixo) e Balancete de Verificação (saldo anterior, débitos, créditos, saldo atual, sintéticas somando as analíticas, aviso de conferido). Os três têm botão Imprimir, que esconde o menu e os filtros | `contabil/relatorios.py`, `contabil/templates/contabil/diario.html`, `razao.html`, `balancete.html` |
+| Conta com lançamento não pode ser excluída, nem ter o código trocado, nem virar sintética | `contabil/models.py` (`clean`), `contabil/views.py` (`motivos_para_manter`) |
+| Permissões: Administrador lança, consulta e estorna; grupo Financeiro consulta Diário, Razão e Balancete. Menu Contabilidade ganhou Novo lançamento, Livro Diário, Razão e Balancete. Lançamentos aparecem no admin só para consulta | `core/permissoes.py`, `core/migrations/0006_permissoes_lancamentos_contabeis.py`, `core/templates/partials/sidebar.html`, `contabil/admin.py` |
+| 24 testes novos | `contabil/tests.py` |
+
+---
+
+## Contabilidade, Etapa 1: plano de contas (04/12/2026)
+
+**Rode `python manage.py migrate`** (migrações novas: `contabil/0001_initial`, `contabil/0002_plano_padrao`, `financeiro/0025_conta_contabil`, `core/0005_permissoes_contabil`). Nada muda em vendas, compras, títulos e caixa. Esta etapa não gera lançamentos nem relatórios (etapas 2 a 5 da `PROPOSTA_APP_CONTABIL.md`).
+
+| O que mudou | Onde |
+|---|---|
+| App nova `contabil` (menu **Contabilidade**): modelo `ContaContabil` em árvore (código por níveis, nome, natureza, sintética/analítica, conta mãe, redutora, ativa) e `ConfiguracaoContabil` (registro único com a data de início) | `contabil/models.py`, `gestaomasc/settings.py`, `gestaomasc/urls.py` |
+| Plano padrão para PME com 109 contas (68 analíticas), carregado pela migração; depois disso é editado só pela tela | `contabil/plano_padrao.py`, `contabil/migrations/0002_plano_padrao.py` |
+| Data de início da contabilidade: **01/04/2026** (editável em Contabilidade > Configuração) | `contabil/models.py` (`DATA_INICIO_PADRAO`), `contabil/views.py` (`configuracao`) |
+| Tela do plano de contas: filtros (ativas/inativas, natureza, busca), criar conta (com "+" na sintética, que sugere o próximo código), editar/renomear, inativar/reativar, excluir | `contabil/views.py`, `contabil/templates/contabil/` |
+| Regras: a conta mãe precisa ser sintética; o código fica um nível abaixo da mãe (ex.: 6.1.01.012); a natureza vem da mãe; conta mãe não muda depois de criada; inativar uma conta também inativa as de baixo; reativar exige a mãe ativa; conta com contas abaixo ou com categoria ligada não é excluída (só inativada). Os lançamentos das próximas etapas entram na mesma proteção | `contabil/models.py` (`clean`), `contabil/views.py` (`conta_inativar`, `conta_excluir`) |
+| `FinanceiroCategoria.conta_contabil` (só contas analíticas). As 19 categorias existentes foram ligadas automaticamente pela regra de sugestão (nome, grupo DRE, tipo). Ex.: Compras → 1.1.03.001 Estoque de mercadorias; Aluguel de terceiros → 6.1.01.004 Aluguel | `financeiro/models.py`, `financeiro/migrations/0025_conta_contabil.py`, `contabil/plano_padrao.py` (`codigo_sugerido`) |
+| Tela "Categorias e contas" para revisar e trocar o vínculo de todas as categorias de uma vez, com a sugestão do sistema ao lado | `contabil/views.py` (`vinculo_categorias`), `contabil/templates/contabil/vinculo_categorias.html` |
+| Cadastro de categoria ganhou o campo "Conta contábil"; em branco, o sistema escolhe a sugerida. A lista de categorias mostra a conta. O menu Financeiro > "Plano de Contas" passou a se chamar **Categorias** (o plano de contas agora é o contábil) | `financeiro/views_categoria.py`, `financeiro/templates/financeiro/categoria_list.html`, `core/templates/partials/sidebar.html` |
+| Permissões: Administrador tem tudo da contabilidade; grupo Financeiro só consulta; demais grupos não veem o menu. Rotas novas no mapa | `core/permissoes.py`, `core/grupos.py`, `core/migrations/0005_permissoes_contabil.py` |
+| 33 testes novos | `contabil/tests.py` |
+
+---
+
+## Quitação de título vencido sem juros e multa (04/12/2026)
+
+Sem migração. Vale para contas a pagar e a receber, nas telas "Pagar" e "Quitar".
+
+| O que mudou | Onde |
+|---|---|
+| A tela avisa "Título vencido" com os dias de atraso na data informada (recalcula ao trocar a data) | `financeiro/templates/financeiro/_quitacao_campos.html`, `financeiro/views_titulos.py` (`contexto_quitacao`) |
+| Título vencido com juros e multa zerados só é quitado se o usuário marcar "Confirmo a quitação sem juros e sem multa"; sem a marcação, a quitação é recusada com mensagem | `financeiro/services.py` (`quitar_titulo`, parâmetro `confirmar_atraso`), `financeiro/views_titulos.py` (`ler_quitacao`), `financeiro/views_contas_pagar.py` |
+| A confirmação fica gravada no histórico (observação) do título: data e hora, usuário, data do pagamento, dias de atraso e vencimento | `financeiro/services.py` |
+| 5 testes novos; 2 testes antigos passaram a marcar a confirmação (pagavam título vencido sem encargos) | `financeiro/tests.py` (`QuitacaoEmAtrasoTests`) |
+
+---
+
+## Saldo do caixa ao pagar títulos e na sangria (04/12/2026)
+
+Sem migração. A quitação de contas a pagar já recusava pagamento acima do saldo total do Caixa Principal; agora a regra olha a data do pagamento e a tela mostra o saldo antes de confirmar.
+
+| O que mudou | Onde |
+|---|---|
+| Pagamento recusado se deixar o caixa negativo na data do pagamento ou em qualquer dia seguinte que já tenha movimentos (vale para data retroativa). A mensagem mostra o disponível e o necessário | `financeiro/services.py` (`saldo_disponivel`, `verificar_saldo_para_saida`, `quitar_titulo`) |
+| Telas "Pagar" (Contas a Pagar) e "Quitar" (Títulos) mostram o saldo disponível hoje e avisam, enquanto se digita, quando o total passa dele. Recebimentos não mudam | `financeiro/views_titulos.py` (`contexto_quitacao`), `financeiro/views_contas_pagar.py`, `financeiro/templates/financeiro/_quitacao_campos.html` |
+| Sangria sem saldo é recusada; a tela mostra o saldo disponível | `financeiro/views_caixa.py` (`caixa_sangria`), `financeiro/templates/financeiro/caixa_sangria.html` |
+| 6 testes novos | `financeiro/tests.py` (`SaldoNaQuitacaoTests`) |
+
+Ficaram sem verificação de saldo, de propósito: estornos (desfazem um movimento já lançado) e o estorno da entrada de venda.
+
+---
+
 ## Nova tela de login (13/11/2026)
 
 A tela de entrada foi redesenhada: topo "ERP MASC" em turquesa escuro e tela dividida em fundo turquesa. À esquerda fica o cartão de login (selo MASC, Usuário, Senha, Entrar). À direita fica a frase "Bem-vindo ao ERP MASC" com um desenho do Painel num notebook e do login num celular. O desenho usa números de exemplo, porque a tela de login é pública. Abaixo de 992px de largura (celular e tablet em pé) a parte da direita some e a frase aparece em cima do cartão.

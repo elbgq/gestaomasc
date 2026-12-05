@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Estornar lançamento {{ lanc.numero }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4" style="max-width: 640px;">
+    <h1 class="h3 mb-3">Estornar lançamento {{ lanc.numero }}</h1>
+    <p>O estorno grava um lançamento novo com os débitos e créditos invertidos. O lançamento {{ lanc.numero }} continua no Diário, marcado como estornado.</p>
+    <p class="small text-body-secondary">{{ lanc.data|date:"d/m/Y" }} · {{ lanc.historico }}</p>
+
+    {% if lanc.content_type_id and lanc.origem != "ESTORNO" and lanc.origem != "MANUAL" and lanc.origem != "ABERTURA" %}<div class="alert alert-warning py-2">Este lançamento foi feito automaticamente ({{ lanc.get_origem_display|lower }}). Para corrigir valores, prefira alterar o documento ou a regra de contabilização: ao gravar o documento de novo, o sistema estorna e refaz o lançamento sozinho. Se estornar aqui, o comando de contabilização de operações antigas pode gerá-lo de novo.</div>{% endif %}
+    {% if erros %}<div class="alert alert-danger py-2"><ul class="mb-0">{% for e in erros %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+        <div class="mb-3">
+            <label class="form-label" for="data">Data do estorno</label>
+            <input type="date" id="data" name="data" value="{{ data_estorno|date:'Y-m-d' }}" class="form-control" style="max-width: 200px;">
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="motivo">Motivo (opcional)</label>
+            <input type="text" id="motivo" name="motivo" maxlength="120" class="form-control">
+        </div>
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-danger">Estornar</button>
+            <a href="{% url 'contabil:lancamento_detalhe' lanc.pk %}" class="btn btn-secondary">Voltar</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

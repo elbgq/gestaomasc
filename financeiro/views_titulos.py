@@ -9,8 +9,8 @@ from django.http import JsonResponse
 from cadastros.models import Contato
 from financeiro.models import FinanceiroCategoria, FinanceiroReceber, FinanceiroPagar
 from financeiro.services import (
-    FinanceiroErro, buscar_titulo, categoria_sugerida, estornar_quitacao, quitar_titulo,
-    reclassificar_categoria, titulo_pago
+    FinanceiroErro, buscar_titulo, caixa_principal, categoria_sugerida, estornar_quitacao, quitar_titulo,
+    reclassificar_categoria, saldo_disponivel, titulo_pago
 )
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -104,7 +104,21 @@ def ler_quitacao(post):
         "juros": numero("valor_juros") or 0,
         "multa": numero("valor_multa") or 0,
         "desconto": numero("valor_desconto") or 0,
+        "confirmar_atraso": post.get("confirmar_atraso") == "1",
     }
+
+
+# Dados das telas de quitação; num pagamento, mostra quanto o caixa tem disponível hoje
+def contexto_quitacao(titulo):
+    hoje = timezone.localdate()
+    contexto = {"titulo": titulo, "hoje": hoje, "dias_atraso": max((hoje - titulo.data_vencimento).days, 0)}
+    if titulo.tipo == "D":
+        try:
+            caixa = caixa_principal()
+        except FinanceiroErro:
+            return contexto
+        contexto.update(caixa_quitacao=caixa, saldo_disponivel=saldo_disponivel(caixa, hoje))
+    return contexto
 
 
 def titulo_quitacao_view(request, tipo, pk):
@@ -118,13 +132,10 @@ def titulo_quitacao_view(request, tipo, pk):
 
     # GET → mostra tela de confirmação
     if request.method != "POST":
-        return render(request, "financeiro/titulo_confirmar_quitacao.html", {
-            "titulo": titulo,
-            "hoje": timezone.localdate(),
-        })
+        return render(request, "financeiro/titulo_confirmar_quitacao.html", contexto_quitacao(titulo))
 
     try:
-        quitar_titulo(titulo, **ler_quitacao(request.POST))
+        quitar_titulo(titulo, **ler_quitacao(request.POST), usuario=request.user.get_username())
     except FinanceiroErro as erro:
         messages.error(request, str(erro))
         return redirect("financeiro:titulo_confirmar_quitacao", titulo.tipo, titulo.id)

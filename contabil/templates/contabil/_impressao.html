@@ -1,0 +1,9 @@
+{# Na impressão some o menu, os filtros e os botões; fica só o relatório #}
+<style>
+@media print {
+    #sidebar, .erp-toggle, footer, .no-print, .alert-dismissible .btn-close { display: none !important; }
+    .erp-content { margin: 0 !important; padding: 0 !important; }
+    .table { font-size: 11px; }
+    .table-responsive { overflow: visible !important; }
+}
+</style>

@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% load permissoes %}
 
-{% block title %}Plano de Contas{% endblock %}
+{% block title %}Categorias financeiras{% endblock %}
 
 {% block content %}
 <div class="container mt-4">
 
     <!-- Cabeçalho -->
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h1 class="h3">Plano de Contas</h1>
+        <h1 class="h3">Categorias financeiras</h1>
 
         {% pode "financeiro:categoria_create" as pode_categoria_create %}{% if pode_categoria_create %}<a href="{% url 'financeiro:categoria_create' %}" class="btn btn-primary">
             <i class="bi bi-plus-circle"></i> Nova Categoria
@@ -23,6 +23,7 @@
                     <th>Nome</th>
                     <th>Tipo</th>
                     <th>Grupo DRE</th>
+                    <th>Conta contábil</th>
                     <th class="text-center col-acoes">Ações</th>
                 </tr>
             </thead>
@@ -33,6 +34,7 @@
                     <td>{{ c.nome }}</td>
                     <td>{{ c.get_tipo_display }}</td>
                     <td>{{ c.get_grupo_dre_display }}</td>
+                    <td>{% if c.conta_contabil %}{{ c.conta_contabil }}{% if not c.conta_contabil.ativa %} <span class="badge text-bg-secondary">inativa</span>{% endif %}{% else %}<span class="text-warning-emphasis small">sem conta</span>{% endif %}</td>
 
                     <td >
                         {% pode "financeiro:categoria_update" as pode_categoria_update %}{% if pode_categoria_update %}<a href="{% url 'financeiro:categoria_update' c.id %}" class="btn btn-sm btn-warning btn-acao" title="Editar" aria-label="Editar"><i class="bi bi-pencil-square" aria-hidden="true"></i><span class="visually-hidden">Editar</span></a>{% endif %} 
@@ -43,7 +45,7 @@
 
                 {% empty %}
                 <tr>
-                    <td colspan="3" class="text-center text-muted">Nenhuma categoria encontrada.</td>
+                    <td colspan="5" class="text-center text-muted">Nenhuma categoria encontrada.</td>
                 </tr>
                 {% endfor %}
             </tbody>

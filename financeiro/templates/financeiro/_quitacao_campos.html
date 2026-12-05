@@ -25,6 +25,25 @@
     </div>
 </div>
 <p class="fs-5">Total {% if titulo.tipo == "R" %}recebido{% else %}pago{% endif %}: <strong id="total-quitacao">R$ {{ titulo.valor|floatformat:2 }}</strong></p>
+<div id="aviso-atraso" class="alert alert-warning py-2 {% if not dias_atraso %}d-none{% endif %}" style="max-width: 760px"
+     data-vencimento="{{ titulo.data_vencimento|date:'Y-m-d' }}">
+    <strong>Título vencido</strong> em {{ titulo.data_vencimento|date:"d/m/Y" }}
+    (<span id="dias-atraso">{{ dias_atraso }}</span> dia(s) de atraso na data informada). Verifique juros e multa.
+    <div id="confirmar-atraso-bloco" class="form-check mt-2">
+        <input class="form-check-input" type="checkbox" name="confirmar_atraso" value="1" id="confirmar_atraso">
+        <label class="form-check-label" for="confirmar_atraso">
+            Confirmo a quitação sem juros e sem multa (fica registrado no histórico do título com o meu usuário).
+        </label>
+    </div>
+</div>
+{% if caixa_quitacao %}
+<p class="mb-1">Saldo disponível hoje no {{ caixa_quitacao.nome }}:
+    <strong id="saldo-quitacao" data-saldo="{{ saldo_disponivel|stringformat:'.2f' }}">R$ {{ saldo_disponivel|floatformat:2 }}</strong></p>
+<div id="aviso-saldo" class="alert alert-danger py-2 {% if saldo_disponivel >= titulo.valor %}d-none{% endif %}" style="max-width: 760px">
+    O total passa do saldo disponível. O pagamento será recusado.
+</div>
+<p class="form-text">Com data anterior a hoje, o sistema confere o saldo daquele dia e dos dias seguintes.</p>
+{% endif %}
 
 <script>
 (function () {
@@ -34,7 +53,21 @@
         const total = valor("valor_quitado") + valor("valor_juros") + valor("valor_multa") - valor("valor_desconto");
         document.getElementById("total-quitacao").textContent =
             "R$ " + total.toLocaleString("pt-BR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        const aviso = document.getElementById("aviso-atraso");
+        const dataPag = document.querySelector("[name=data_pagamento]").value;
+        const dias = dataPag ? Math.round((new Date(dataPag) - new Date(aviso.dataset.vencimento)) / 86400000) : 0;
+        const semEncargos = valor("valor_juros") + valor("valor_multa") === 0;
+        aviso.classList.toggle("d-none", dias <= 0);
+        document.getElementById("dias-atraso").textContent = dias;
+        document.getElementById("confirmar-atraso-bloco").classList.toggle("d-none", !semEncargos);
+        document.getElementById("confirmar_atraso").required = dias > 0 && semEncargos;
+        const saldo = document.getElementById("saldo-quitacao");
+        if (saldo) {
+            document.getElementById("aviso-saldo").classList.toggle("d-none", total <= parseFloat(saldo.dataset.saldo));
+        }
     }
     campos.forEach(c => c.addEventListener("input", atualizar));
+    document.querySelector("[name=data_pagamento]").addEventListener("input", atualizar);
+    atualizar();
 })();
 </script>

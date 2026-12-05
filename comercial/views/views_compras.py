@@ -27,6 +27,8 @@ from comercial.models import (
 
 from comercial.services.xml_importer import XmlCompraImporter
 from django.db import transaction, models
+
+from contabil.automatico import contabilizar_compra, estornar_documento
 from django.contrib.contenttypes.models import ContentType
 
 # Integração das vendas com o financeiro
@@ -234,6 +236,9 @@ def compra_finalizar_avista(request, compra_id):
         # Finalizar compra
         compra.marcar_confirmada()
 
+        # Lançamento contábil (Estoque e tributos a recuperar / Fornecedores)
+        contabilizar_compra(compra, usuario=request.user)
+
     avisar_precos(request, resumo)
     return redirect("comercial:compra_detalhe", compra.id)
 
@@ -280,6 +285,9 @@ def compra_finalizar_parcelada(request, compra_id):
 
         # Finalizar compra
         compra.marcar_confirmada()
+
+        # Lançamento contábil (Estoque e tributos a recuperar / Fornecedores)
+        contabilizar_compra(compra, usuario=request.user)
 
     avisar_precos(request, resumo)
     return redirect("comercial:compra_detalhe", compra.id)
@@ -329,6 +337,9 @@ def compra_finalizar_duplicatas(request, compra_id):
 
         resumo = registrar_compra(compra)
         compra.marcar_confirmada()
+
+        # Lançamento contábil (Estoque e tributos a recuperar / Fornecedores)
+        contabilizar_compra(compra, usuario=request.user)
 
     avisar_precos(request, resumo)
     return redirect("comercial:compra_detalhe", compra.id)
@@ -497,7 +508,10 @@ def estornar_compra(compra):
             conta.parcelas.all().delete() # excluir parcelas
             conta.delete() # excluir conta
 
-        # 6. NÃO excluir itens nem a compra aqui
+        # 6. Estorna o lançamento contábil, se houver
+        estornar_documento(compra, "COMPRA")
+
+        # 7. NÃO excluir itens nem a compra aqui
         #    A edição da compra vai sobrescrever os itens
         return True
 

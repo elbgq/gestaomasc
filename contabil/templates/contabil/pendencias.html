@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Pendências contábeis{% endblock %}
+
+{% block content %}
+<div class="container mt-4" style="max-width: 980px;">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h1 class="h3 mb-0">Pendências contábeis</h1>
+        {% if itens %}
+        <form method="post" action="{% url 'contabil:pendencia_reprocessar' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-repeat"></i> Reprocessar todas</button>
+        </form>
+        {% endif %}
+    </div>
+    <p class="small text-body-secondary mb-3">
+        Operações que não puderam ser contabilizadas. A operação foi gravada normalmente;
+        falta só o lançamento contábil. Corrija o motivo (por exemplo, a conta em Regras de contabilização ou a conta da categoria) e reprocesse.
+    </p>
+
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead class="table-dark">
+                <tr><th>Documento</th><th>Motivo</th><th class="d-none d-md-table-cell">Desde</th><th class="text-center">Ações</th></tr>
+            </thead>
+            <tbody>
+                {% for item in itens %}
+                <tr>
+                    <td class="text-nowrap">{% if item.url %}<a href="{{ item.url }}">{{ item.nome }}</a>{% else %}{{ item.nome }}{% endif %}</td>
+                    <td class="small">{{ item.pendencia.mensagem }}</td>
+                    <td class="d-none d-md-table-cell small text-nowrap">{{ item.pendencia.criada_em|date:"d/m/Y H:i" }}</td>
+                    <td class="text-center">
+                        <form method="post" action="{% url 'contabil:pendencia_reprocessar' %}" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="pendencia" value="{{ item.pendencia.pk }}">
+                            <button type="submit" class="btn btn-sm btn-outline-primary" title="Reprocessar"><i class="bi bi-arrow-repeat"></i></button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-muted">Nenhuma pendência. Tudo está contabilizado.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

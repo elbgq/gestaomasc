@@ -30,6 +30,14 @@
     {% pode "relatorios:compras_por_periodo" as ver_rel_comercial %}
     {% pode "relatorios:dre" as ver_rel_gerencial %}
     {% pode "relatorios:painel" as ver_painel %}
+    {% pode "contabil:plano_contas" as ver_plano_contas %}
+    {% pode "contabil:vinculo_categorias" as ver_vinculo_categorias %}
+    {% pode "contabil:configuracao" as ver_config_contabil %}
+    {% pode "contabil:diario" as ver_relatorios_contabeis %}
+    {% pode "contabil:lancamento_criar" as ver_lancamento_contabil %}
+    {% pode "contabil:regras" as ver_regras_contabeis %}
+    {% pode "contabil:pendencias" as ver_pendencias_contabeis %}
+    {% pode "contabil:fechamento" as ver_fechamento_contabil %}
 
     <ul class="nav flex-column">
 
@@ -88,7 +96,7 @@
             </a>
             <div class="collapse" id="menuFinanceiro">
                 <ul class="nav flex-column ms-3">
-                    {% if ver_categorias %}<li><a class="nav-link text-white" href="{% url 'financeiro:categoria_list' %}">Plano de Contas</a></li>{% endif %}
+                    {% if ver_categorias %}<li><a class="nav-link text-white" href="{% url 'financeiro:categoria_list' %}">Categorias</a></li>{% endif %}
                     {% if ver_lancamentos %}<li><a class="nav-link text-white" href="{% url 'financeiro:lancamento_list' %}">Lançamentos</a></li>{% endif %}
                     {% if ver_receber %}<li><a class="nav-link text-white" href="{% url 'financeiro:receber_list' %}">Contas a Receber</a></li>{% endif %}
                     {% if ver_pagar %}<li><a class="nav-link text-white" href="{% url 'financeiro:contas_pagar_lista' %}">Contas a Pagar</a></li>{% endif %}
@@ -115,6 +123,33 @@
                     {% if ver_rel_comercial %}<li><a class="nav-link text-white" href="{% url 'relatorios:movimentacoes_estoque' %}">Movimentações de Estoque</a></li>{% endif %}
                     {% if ver_rel_gerencial %}<li><a class="nav-link text-white" href="{% url 'relatorios:dre' %}">DRE</a></li>{% endif %}
                     {% if ver_rel_gerencial %}<li><a class="nav-link text-white" href="{% url 'relatorios:juros_multas' %}">Juros, Multas e Descontos</a></li>{% endif %}
+                </ul>
+            </div>
+        </li>
+        {% endif %}
+
+        <!-- Contabilidade -->
+        {% if ver_plano_contas or ver_vinculo_categorias or ver_config_contabil or ver_relatorios_contabeis %}
+        <li class="nav-item mb-2">
+            <a class="nav-link text-white" data-bs-toggle="collapse" href="#menuContabil" role="button">
+                <i class="bi bi-journal-text"></i>  ☰ Contabilidade
+            </a>
+            <div class="collapse" id="menuContabil">
+                <ul class="nav flex-column ms-3">
+                    {% if ver_plano_contas %}<li><a class="nav-link text-white" href="{% url 'contabil:plano_contas' %}">Plano de contas</a></li>{% endif %}
+                    {% if ver_lancamento_contabil %}<li><a class="nav-link text-white" href="{% url 'contabil:lancamento_criar' %}">Novo lançamento</a></li>{% endif %}
+                    {% if ver_relatorios_contabeis %}
+                    <li><a class="nav-link text-white" href="{% url 'contabil:diario' %}">Livro Diário</a></li>
+                    <li><a class="nav-link text-white" href="{% url 'contabil:razao' %}">Razão</a></li>
+                    <li><a class="nav-link text-white" href="{% url 'contabil:balancete' %}">Balancete</a></li>
+                    <li><a class="nav-link text-white" href="{% url 'contabil:balanco' %}">Balanço Patrimonial</a></li>
+                    <li><a class="nav-link text-white" href="{% url 'contabil:dre' %}">DRE contábil</a></li>
+                    {% endif %}
+                    {% if ver_fechamento_contabil %}<li><a class="nav-link text-white" href="{% url 'contabil:fechamento' %}">Fechamento mensal</a></li>{% endif %}
+                    {% if ver_pendencias_contabeis %}<li><a class="nav-link text-white" href="{% url 'contabil:pendencias' %}">Pendências</a></li>{% endif %}
+                    {% if ver_vinculo_categorias %}<li><a class="nav-link text-white" href="{% url 'contabil:vinculo_categorias' %}">Categorias e contas</a></li>{% endif %}
+                    {% if ver_regras_contabeis %}<li><a class="nav-link text-white" href="{% url 'contabil:regras' %}">Regras de contabilização</a></li>{% endif %}
+                    {% if ver_config_contabil %}<li><a class="nav-link text-white" href="{% url 'contabil:configuracao' %}">Configuração</a></li>{% endif %}
                 </ul>
             </div>
         </li>

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load permissoes %}
+
+{% block title %}Fechamento mensal{% endblock %}
+
+{% block content %}
+<div class="container mt-4" style="max-width: 980px;">
+    <h1 class="h3 mb-2">Fechamento mensal</h1>
+    <p class="small text-body-secondary mb-3">
+        Com o mês fechado, nenhum lançamento novo nem estorno entra com data dele. Os lançamentos automáticos de
+        documentos com data em mês fechado vão para o primeiro dia aberto. Os meses fecham em ordem e reabrem do
+        último para trás.
+        {% if fechado_ate %}<br><strong>Contabilidade fechada até {{ fechado_ate|date:"d/m/Y" }}.</strong>{% endif %}
+    </p>
+    {% if pendencias %}<div class="alert alert-warning py-2">Há {{ pendencias }} pendência{{ pendencias|pluralize }} de contabilização. Confira em <a href="{% url 'contabil:pendencias' %}">Pendências</a> antes de fechar.</div>{% endif %}
+
+    {% pode "contabil:periodo_fechar" as pode_fechar %}
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead class="table-dark">
+                <tr><th>Mês</th><th>Situação</th><th class="d-none d-md-table-cell">Registro</th><th class="text-center">Ações</th></tr>
+            </thead>
+            <tbody>
+                {% for l in linhas %}
+                <tr>
+                    <td class="text-nowrap">{{ l.nome }}</td>
+                    <td>{% if l.fechado %}<span class="badge text-bg-secondary"><i class="bi bi-lock"></i> Fechado</span>{% else %}<span class="badge text-bg-success">Aberto</span>{% endif %}</td>
+                    <td class="d-none d-md-table-cell small">
+                        {% if l.registro %}{{ l.registro.historico|linebreaksbr }}{% endif %}
+                    </td>
+                    <td class="text-center text-nowrap">
+                        <a href="{% url 'contabil:balancete' %}?inicio={{ l.inicio|date:'Y-m-d' }}&fim={{ l.fim|date:'Y-m-d' }}" class="btn btn-sm btn-outline-secondary" title="Balancete do mês"><i class="bi bi-table"></i></a>
+                        {% if pode_fechar and l.pode_fechar %}<a href="{% url 'contabil:periodo_fechar' l.ano l.mes %}" class="btn btn-sm btn-primary"><i class="bi bi-lock"></i> Fechar</a>{% endif %}
+                        {% if pode_fechar and l.pode_reabrir %}
+                        <form method="post" action="{% url 'contabil:periodo_reabrir' l.ano l.mes %}" class="d-inline-flex gap-1 align-items-center">
+                            {% csrf_token %}
+                            <input type="text" name="motivo" class="form-control form-control-sm" placeholder="Motivo" style="width: 160px;">
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-unlock"></i> Reabrir</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

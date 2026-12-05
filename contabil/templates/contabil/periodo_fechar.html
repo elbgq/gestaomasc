@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Fechar {{ linha.nome }}{% endblock %}
+
+{% block content %}
+{% include "contabil/_impressao.html" %}
+<div class="container mt-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h1 class="h3 mb-0">Fechar {{ linha.nome }}</h1>
+        <button type="button" class="btn btn-outline-secondary no-print" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+    </div>
+    <p class="small text-body-secondary mb-3">Confira o balancete do mês antes de fechar. Depois de fechado, nada entra com data de {{ inicio|date:"d/m/Y" }} a {{ fim|date:"d/m/Y" }}.</p>
+
+    {% if fechado %}
+    <div class="alert alert-success py-2"><i class="bi bi-check2-circle"></i> Balancete conferido: débitos iguais aos créditos.</div>
+    {% else %}
+    <div class="alert alert-danger py-2"><i class="bi bi-exclamation-triangle"></i> O balancete não fecha. Verifique os lançamentos antes de fechar.</div>
+    {% endif %}
+    {% if pendencias %}<div class="alert alert-warning py-2">Há {{ pendencias }} pendência{{ pendencias|pluralize }} de contabilização (<a href="{% url 'contabil:pendencias' %}">ver</a>). Documentos do mês que ficarem pendentes serão lançados no primeiro dia aberto.</div>{% endif %}
+    <p class="mb-3">Resultado do mês: <strong>{{ resultado|floatformat:"2g" }}</strong> (<a href="{% url 'contabil:dre' %}?inicio={{ inicio|date:'Y-m-d' }}&fim={{ fim|date:'Y-m-d' }}">ver DRE</a>)</p>
+
+    <form method="post" class="mb-3 no-print d-flex gap-2">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary" {% if not fechado %}disabled{% endif %}><i class="bi bi-lock"></i> Confirmar fechamento</button>
+        <a href="{% url 'contabil:fechamento' %}" class="btn btn-secondary">Voltar</a>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-dark">
+                <tr><th>Código</th><th>Conta</th><th class="text-end">Saldo anterior</th><th class="text-end">Débitos</th><th class="text-end">Créditos</th><th class="text-end">Saldo atual</th></tr>
+            </thead>
+            <tbody>
+                {% for l in linhas %}
+                <tr class="{% if l.conta.tipo == 'S' %}fw-semibold{% endif %}">
+                    <td class="font-monospace small text-nowrap">{{ l.conta.codigo }}</td>
+                    <td><span style="margin-left: calc(({{ l.conta.nivel }} - 1) * 1rem);">{{ l.conta.nome }}</span></td>
+                    <td class="text-end text-nowrap">{{ l.anterior|floatformat:"2g" }} {{ l.anterior_dc }}</td>
+                    <td class="text-end">{{ l.debitos|floatformat:"2g" }}</td>
+                    <td class="text-end">{{ l.creditos|floatformat:"2g" }}</td>
+                    <td class="text-end text-nowrap">{{ l.atual|floatformat:"2g" }} {{ l.atual_dc }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted">Nenhum lançamento até {{ fim|date:"d/m/Y" }}.</td></tr>
+                {% endfor %}
+            </tbody>
+            {% if linhas %}
+            <tfoot>
+                <tr class="fw-semibold"><td colspan="3" class="text-end">Totais do mês</td><td class="text-end">{{ total_debitos|floatformat:"2g" }}</td><td class="text-end">{{ total_creditos|floatformat:"2g" }}</td><td></td></tr>
+            </tfoot>
+            {% endif %}
+        </table>
+    </div>
+</div>
+{% endblock %}

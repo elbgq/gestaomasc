@@ -21,6 +21,7 @@ from comercial.models import (CMVItem, Compra, Devolucao, DevolucaoItem, Devoluc
                                Venda)
 from financeiro.models import CaixaMovimento, FinanceiroCategoria, FinanceiroPagar, FinanceiroReceber
 from financeiro.services import FinanceiroErro, caixa_principal, titulo_pago
+from contabil.automatico import contabilizar
 
 CENTAVO = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -236,6 +237,9 @@ def registrar_devolucao_venda(venda, pedidos, dados, usuario=None):
             dev.valor_credito = restante
         dev.save()
 
+        # Lançamento contábil da devolução (contabil/automatico.py)
+        contabilizar(dev, usuario=usuario)
+
     cache.clear()  # o Painel guarda os números por 5 minutos
     return dev
 
@@ -299,6 +303,9 @@ def cancelar_devolucao(dev, usuario=None, motivo=""):
         dev.cancelada_em = timezone.now()
         dev.motivo_cancelamento = motivo or ""
         dev.save()
+
+        # Estorna o lançamento contábil da devolução
+        contabilizar(dev, usuario=usuario)
 
     cache.clear()
     return dev
@@ -497,6 +504,9 @@ def registrar_devolucao_compra(compra, pedidos, dados, usuario=None):
             DevolucaoTitulo.objects.create(devolucao=dev, receber=credito, gerado=True)
             dev.valor_credito = restante
         dev.save()
+
+        # Lançamento contábil da devolução (contabil/automatico.py)
+        contabilizar(dev, usuario=usuario)
 
     cache.clear()
     return dev

@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.views.generic import CreateView, UpdateView, DeleteView
 from django.urls import reverse, reverse_lazy
 from django.core.validators import MinValueValidator
-from financeiro.services import saldo_geral
+from financeiro.services import FinanceiroErro, saldo_disponivel, saldo_geral, verificar_saldo_para_saida
 from .models import CaixaMovimento
 from django.utils import timezone
 from datetime import date, timedelta
@@ -108,6 +108,11 @@ def caixa_sangria(request, pk):
         if valor is None:
             messages.error(request, "Informe um valor de sangria maior que zero.")
             return redirect("financeiro:caixa_sangria", pk=pk)
+        try:
+            verificar_saldo_para_saida(caixa, timezone.localdate(), valor, "a sangria")
+        except FinanceiroErro as erro:
+            messages.error(request, str(erro))
+            return redirect("financeiro:caixa_sangria", pk=pk)
         CaixaMovimento.objects.create(
             caixa=caixa,
             data=timezone.localdate(),
@@ -119,7 +124,9 @@ def caixa_sangria(request, pk):
         messages.success(request, "Sangria registrada.")
         return redirect("financeiro:caixa_detalhe", pk=pk)
 
-    return render(request, "financeiro/caixa_sangria.html", {"caixa": caixa})
+    return render(request, "financeiro/caixa_sangria.html", {
+        "caixa": caixa, "saldo_disponivel": saldo_disponivel(caixa, timezone.localdate()),
+    })
 
 # Criar Reforço de Caixa
 def caixa_reforco(request, pk):

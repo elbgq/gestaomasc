@@ -8,9 +8,10 @@
 # Item começando com "-" retira permissões (ex.: "-financeiro.delete_*").
 from fnmatch import fnmatch
 
+# A Contabilidade (app contabil) é só do Administrador; os outros grupos não veem o módulo.
 GRUPOS_PADRAO = {
     "Administrador": [
-        "cadastros.*", "comercial.*", "financeiro.*", "relatorios.*",
+        "cadastros.*", "comercial.*", "financeiro.*", "relatorios.*", "contabil.*",
         "auth.*_user", "auth.*_group",
     ],
     "Gerente": [

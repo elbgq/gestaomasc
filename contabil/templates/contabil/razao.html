@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Razão{% endblock %}
+
+{% block content %}
+{% include "contabil/_impressao.html" %}
+<div class="container mt-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h1 class="h3 mb-0">Razão{% if conta %}: {{ conta }}{% endif %}</h1>
+        {% if conta %}<button type="button" class="btn btn-outline-secondary no-print" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>{% endif %}
+    </div>
+    <p class="small text-body-secondary mb-3">Movimento e saldo de uma conta no período. Numa conta sintética, soma as contas abaixo dela. D = saldo devedor, C = saldo credor.</p>
+
+    <form method="get" class="row g-2 align-items-end mb-3 no-print">
+        <div class="col-md-5">
+            <label class="form-label small mb-0" for="f-conta">Conta</label>
+            <select name="conta" id="f-conta" class="form-select">
+                <option value="">Escolha a conta</option>
+                {% for c in contas %}<option value="{{ c.pk }}" {% if conta and conta.pk == c.pk %}selected{% endif %}>{{ c }}{% if not c.ativa %} (inativa){% endif %}</option>{% endfor %}
+            </select>
+        </div>
+        {% include "contabil/_periodo.html" %}
+        <div class="col-md-2"><button class="btn btn-outline-primary w-100">Ver razão</button></div>
+    </form>
+
+    {% if dados %}
+    <p class="small mb-2">De {{ inicio|date:"d/m/Y" }} a {{ fim|date:"d/m/Y" }}</p>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead class="table-dark">
+                <tr><th>Data</th><th>Nº</th><th>Histórico</th><th class="d-none d-md-table-cell">Contrapartida</th><th class="text-end">Débito</th><th class="text-end">Crédito</th><th class="text-end">Saldo</th></tr>
+            </thead>
+            <tbody>
+                <tr class="fst-italic">
+                    <td colspan="3">Saldo anterior</td><td class="d-none d-md-table-cell"></td>
+                    <td></td><td></td>
+                    <td class="text-end text-nowrap">{{ dados.saldo_anterior|floatformat:"2g" }} {{ dados.saldo_anterior_dc }}</td>
+                </tr>
+                {% for l in dados.linhas %}
+                <tr>
+                    <td class="text-nowrap">{{ l.lancamento.data|date:"d/m/Y" }}</td>
+                    <td><a href="{% url 'contabil:lancamento_detalhe' l.lancamento.pk %}">{{ l.lancamento.numero }}</a></td>
+                    <td>{{ l.lancamento.historico }}{% if l.partida.historico %} <span class="small text-body-secondary">· {{ l.partida.historico }}</span>{% endif %}{% if conta.tipo == "S" %}<div class="small text-body-secondary">{{ l.partida.conta }}</div>{% endif %}</td>
+                    <td class="small d-none d-md-table-cell">{{ l.contrapartida }}</td>
+                    <td class="text-end">{% if l.debito %}{{ l.debito|floatformat:"2g" }}{% endif %}</td>
+                    <td class="text-end">{% if l.credito %}{{ l.credito|floatformat:"2g" }}{% endif %}</td>
+                    <td class="text-end text-nowrap">{{ l.saldo|floatformat:"2g" }} {{ l.saldo_dc }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted">Sem movimento no período.</td></tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr class="fw-semibold">
+                    <td colspan="3" class="text-end">Totais do período</td><td class="d-none d-md-table-cell"></td>
+                    <td class="text-end">{{ dados.debitos|floatformat:"2g" }}</td>
+                    <td class="text-end">{{ dados.creditos|floatformat:"2g" }}</td>
+                    <td class="text-end text-nowrap">{{ dados.saldo_final|floatformat:"2g" }} {{ dados.saldo_final_dc }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

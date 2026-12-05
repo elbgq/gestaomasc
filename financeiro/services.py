@@ -28,6 +28,32 @@ def saldo_geral():
     return sum((c.saldo_atual() for c in Caixa.objects.filter(ativo=True)), Decimal("0.00"))
 
 
+# Quanto pode sair do caixa numa data sem deixar o saldo negativo nesse dia
+# nem em nenhum dia seguinte que já tenha movimentos lançados (ex.: pagamento com data
+# retroativa, ou outro pagamento já lançado para depois). É o menor saldo de fim de dia
+# a partir da data.
+def saldo_disponivel(caixa, data):
+    saldo = caixa.saldo_inicial
+    menor = None
+    dia_anterior = None
+    for dia, tipo, valor in caixa.movimentos.order_by("data").values_list("data", "tipo", "valor"):
+        if dia > data and dia != dia_anterior:
+            menor = saldo if menor is None else min(menor, saldo)
+        dia_anterior = dia
+        saldo += valor if tipo == "E" else -valor
+    return saldo if menor is None else min(menor, saldo)
+
+
+# Recusa uma saída de caixa que deixaria o saldo negativo (ver saldo_disponivel)
+def verificar_saldo_para_saida(caixa, data, valor, operacao="esta saída"):
+    disponivel = saldo_disponivel(caixa, data)
+    if disponivel < valor:
+        raise FinanceiroErro(
+            f"Saldo insuficiente no caixa \"{caixa.nome}\" para {operacao}: "
+            f"disponível em {data:%d/%m/%Y} R$ {disponivel:.2f}, necessário R$ {valor:.2f}."
+        )
+
+
 def titulo_pago(titulo):
     return titulo.status == "pago" or bool(titulo.esta_pago())
 
@@ -39,7 +65,10 @@ CENTAVO = Decimal("0.01")
 # valor: quanto do título está sendo quitado (padrão: tudo). Se for menor, o título é dividido:
 #   a parte quitada fica neste título e o restante vira um título novo em aberto, "(saldo)".
 # juros, multa e desconto entram no movimento de caixa e ficam gravados no título.
-def quitar_titulo(titulo, data=None, valor=None, juros=0, multa=0, desconto=0):
+# confirmar_atraso: vindo das telas (True/False). Título pago depois do vencimento sem juros
+#   nem multa só é quitado com a confirmação, que fica registrada na observação do título
+#   com o usuário. None (chamadas internas) não faz essa exigência.
+def quitar_titulo(titulo, data=None, valor=None, juros=0, multa=0, desconto=0, confirmar_atraso=None, usuario=""):
     data = data or timezone.localdate()
     pagar = isinstance(titulo, FinanceiroPagar)
     juros, multa, desconto = (Decimal(str(v or 0)).quantize(CENTAVO) for v in (juros, multa, desconto))
@@ -61,9 +90,17 @@ def quitar_titulo(titulo, data=None, valor=None, juros=0, multa=0, desconto=0):
         if total <= 0:
             raise FinanceiroErro("O desconto não pode ser maior que o valor quitado.")
 
+        dias_atraso = (data - titulo.data_vencimento).days
+        sem_encargos = dias_atraso > 0 and not (juros or multa)
+        if sem_encargos and confirmar_atraso is False:
+            raise FinanceiroErro(
+                f"Título vencido há {dias_atraso} dia(s) em {data:%d/%m/%Y}. Informe juros/multa "
+                f"ou marque a confirmação de quitação sem encargos."
+            )
+
         caixa = caixa_principal()
-        if pagar and caixa.saldo_atual() < total:
-            raise FinanceiroErro("Saldo insuficiente no caixa para quitar este título.")
+        if pagar:
+            verificar_saldo_para_saida(caixa, data, total, "quitar este título")
 
         # Pagamento parcial: o restante vira um título novo, com o mesmo vencimento
         restante = titulo.valor - principal
@@ -93,6 +130,11 @@ def quitar_titulo(titulo, data=None, valor=None, juros=0, multa=0, desconto=0):
         titulo.valor_juros, titulo.valor_multa, titulo.valor_desconto = juros, multa, desconto
         titulo.data_pagamento = data
         titulo.caixa_movimento = mov
+        if sem_encargos and confirmar_atraso:
+            nota = (f"{timezone.localtime():%d/%m/%Y %H:%M} {usuario or 'usuário'}: confirmou a quitação em "
+                    f"{data:%d/%m/%Y}, {dias_atraso} dia(s) após o vencimento "
+                    f"({titulo.data_vencimento:%d/%m/%Y}), sem juros e sem multa")
+            titulo.observacao = f"{titulo.observacao or ''}\n{nota}".strip()
         titulo.save()
 
     return mov

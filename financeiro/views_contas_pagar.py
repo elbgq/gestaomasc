@@ -15,7 +15,7 @@ from cadastros.models import Contato
 from django.http import HttpResponseForbidden
 from .models import FinanceiroPagar
 from .services import FinanceiroErro, quitar_titulo, titulo_pago
-from .views_titulos import ler_quitacao
+from .views_titulos import contexto_quitacao, ler_quitacao
 
 
 # Views para Contas a Pagar
@@ -240,14 +240,14 @@ def pagar_titulo(request, pk):
 
     if request.method == "POST":
         try:
-            quitar_titulo(titulo, **ler_quitacao(request.POST))
+            quitar_titulo(titulo, **ler_quitacao(request.POST), usuario=request.user.get_username())
         except FinanceiroErro as erro:
             messages.error(request, str(erro))
             return redirect("financeiro:pagar_titulo", pk=pk)
         messages.success(request, "Pagamento registrado.")
         return redirect("financeiro:contas_pagar_lista")
 
-    return render(request, "financeiro/pagar_quitacao.html", {"titulo": titulo, "hoje": timezone.localdate()})
+    return render(request, "financeiro/pagar_quitacao.html", contexto_quitacao(titulo))
 
 
 def titulo_detalhe(request, pk):

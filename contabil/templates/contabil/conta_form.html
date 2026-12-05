@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}{% if objeto %}Editar conta{% else %}Nova conta{% endif %}{% endblock %}
+
+{% block content %}
+<div class="container mt-4" style="max-width: 640px;">
+    <h1 class="h3 mb-3">{% if objeto %}Editar conta {{ objeto.codigo }}{% else %}Nova conta contábil{% endif %}</h1>
+
+    <form method="post">
+        {% csrf_token %}
+        {% for erro in form.non_field_errors %}<div class="alert alert-danger py-2">{{ erro }}</div>{% endfor %}
+        {% for campo in form %}
+        {% if campo.name == "redutora" %}
+        <div class="form-check mb-3">
+            {{ campo }}
+            <label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+            <div class="form-text">{{ campo.help_text }}</div>
+            {% for erro in campo.errors %}<div class="text-danger small">{{ erro }}</div>{% endfor %}
+        </div>
+        {% else %}
+        <div class="mb-3" id="bloco-{{ campo.name }}">
+            <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+            {{ campo }}
+            {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
+            {% for erro in campo.errors %}<div class="text-danger small">{{ erro }}</div>{% endfor %}
+        </div>
+        {% endif %}
+        {% endfor %}
+
+        {% if objeto %}
+        <p class="small text-body-secondary">
+            A conta mãe não muda depois de criada. O código só muda enquanto a conta não tem contas abaixo dela.
+            Para tirar a conta de uso, inative-a na lista.
+        </p>
+        {% endif %}
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-success">Salvar</button>
+            <a href="{% url 'contabil:plano_contas' %}" class="btn btn-secondary">Voltar</a>
+        </div>
+    </form>
+</div>
+
+{% if not objeto %}
+{{ sugestoes|json_script:"sugestoes-codigo" }}
+<script>
+// Ao trocar a conta mãe, sugere o próximo código livre e mostra a natureza só para contas de 1º nível
+(function () {
+    const sugestoes = JSON.parse(document.getElementById("sugestoes-codigo").textContent);
+    const mae = document.getElementById("id_conta_mae");
+    const codigo = document.getElementById("id_codigo");
+    const blocoNatureza = document.getElementById("bloco-natureza");
+    let ultimoSugerido = codigo.value;
+    function atualizar(trocouMae) {
+        blocoNatureza.style.display = mae.value ? "none" : "";
+        if (trocouMae && (codigo.value === "" || codigo.value === ultimoSugerido)) {
+            codigo.value = sugestoes[mae.value] || "";
+            ultimoSugerido = codigo.value;
+        }
+    }
+    mae.addEventListener("change", function () { atualizar(true); });
+    atualizar(false);
+})();
+</script>
+{% endif %}
+{% endblock %}

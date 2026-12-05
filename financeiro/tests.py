@@ -204,7 +204,7 @@ class FluxoFinanceiroTests(TestCase):
         from financeiro.models import FinanceiroLancamento
         self.client.post(reverse("financeiro:lancamento_create"), self.dados_lancamento(self.categoria))
         lanc = FinanceiroLancamento.objects.get()
-        self.client.post(reverse("financeiro:pagar_titulo", args=[FinanceiroPagar.objects.get().id]))
+        self.client.post(reverse("financeiro:pagar_titulo", args=[FinanceiroPagar.objects.get().id]), {"confirmar_atraso": "1"})
 
         self.client.post(reverse("financeiro:lancamento_update", args=[lanc.id]), self.dados_lancamento(self.categoria, "99"))
         self.client.post(reverse("financeiro:lancamento_delete", args=[lanc.id]))
@@ -391,7 +391,7 @@ class CategoriaSugeridaTests(TestCase):
             "data": "2026-03-01", "contato": self.contato.id, "descricao": "Luz", "valor": "20.00",
             "categoria": self.categoria.id, "observacao": ""})
         titulo = FinanceiroPagar.objects.get()
-        self.client.post(reverse("financeiro:pagar_titulo", args=[titulo.id]))
+        self.client.post(reverse("financeiro:pagar_titulo", args=[titulo.id]), {"confirmar_atraso": "1"})
         saldo = self.caixa.saldo_atual()
 
         url = reverse("financeiro:titulo_reclassificar", args=["D", titulo.id])
@@ -410,3 +410,120 @@ class CategoriaSugeridaTests(TestCase):
         self.client.post(reverse("financeiro:titulo_reclassificar", args=["D", titulo.id]), {"categoria": self.receita.id})
         titulo.refresh_from_db()
         self.assertEqual(titulo.categoria, self.categoria)
+
+
+class SaldoNaQuitacaoTests(TestCase):
+    setUp = FluxoFinanceiroTests.setUp
+    setUp_base = TituloTests.setUp
+    titulo_pagar = TituloTests.titulo_pagar
+
+    def movimento(self, dia, tipo, valor):
+        return CaixaMovimento.objects.create(caixa=self.caixa, data=dia, descricao="x", tipo=tipo,
+                                             valor=Decimal(valor), origem="MANUAL")
+
+    def pagar(self, titulo, dia):
+        return self.client.post(reverse("financeiro:pagar_titulo", args=[titulo.id]),
+                                {"data_pagamento": dia.isoformat()}, follow=True)
+
+    def test_saldo_disponivel_e_o_menor_saldo_a_partir_da_data(self):
+        from financeiro.services import saldo_disponivel
+        self.movimento(date(2026, 3, 1), "E", "50.00")   # 150
+        self.movimento(date(2026, 3, 5), "S", "120.00")  # 30
+        self.movimento(date(2026, 3, 9), "E", "200.00")  # 230
+        self.assertEqual(saldo_disponivel(self.caixa, date(2026, 2, 1)), Decimal("30.00"))
+        self.assertEqual(saldo_disponivel(self.caixa, date(2026, 3, 1)), Decimal("30.00"))
+        self.assertEqual(saldo_disponivel(self.caixa, date(2026, 3, 9)), Decimal("230.00"))
+        self.assertEqual(saldo_disponivel(self.caixa, date(2026, 4, 1)), Decimal("230.00"))
+
+    def test_pagamento_retroativo_nao_pode_deixar_dia_seguinte_negativo(self):
+        self.movimento(date(2026, 3, 5), "S", "90.00")  # sobra 10 a partir de 05/03
+        titulo = self.titulo_pagar()  # R$ 30
+        resp = self.pagar(titulo, date(2026, 3, 1))
+        titulo.refresh_from_db()
+        self.assertEqual(titulo.status, "pendente")
+        self.assertContains(resp, "Saldo insuficiente")
+        self.assertContains(resp, "R$ 10.00")
+
+    def test_pagamento_na_data_com_saldo_passa_mesmo_com_dia_antigo_negativo(self):
+        self.movimento(date(2026, 1, 10), "S", "300.00")  # -200 em janeiro
+        self.movimento(date(2026, 2, 1), "E", "500.00")   # 300 depois
+        titulo = self.titulo_pagar()
+        self.pagar(titulo, date(2026, 3, 1))
+        titulo.refresh_from_db()
+        self.assertEqual(titulo.status, "pago")
+
+    def test_tela_de_pagamento_mostra_saldo_disponivel(self):
+        titulo = self.titulo_pagar()
+        for url in (reverse("financeiro:pagar_titulo", args=[titulo.id]),
+                    reverse("financeiro:titulo_confirmar_quitacao", args=["D", titulo.id])):
+            resp = self.client.get(url)
+            self.assertContains(resp, "Saldo disponível hoje no Caixa Principal")
+            self.assertContains(resp, "R$ 100,00")
+
+    def test_recebimento_nao_mostra_nem_exige_saldo(self):
+        receber = FinanceiroReceber.objects.create(
+            data_lancamento=date.today(), data_vencimento=date.today(), cliente=self.contato,
+            descricao="Receita", valor=Decimal("500.00"), origem="MANUAL",
+        )
+        resp = self.client.get(reverse("financeiro:titulo_confirmar_quitacao", args=["R", receber.id]))
+        self.assertNotContains(resp, "Saldo disponível")
+        self.client.post(reverse("financeiro:titulo_confirmar_quitacao", args=["R", receber.id]))
+        receber.refresh_from_db()
+        self.assertEqual(receber.status, "pago")
+
+    def test_sangria_sem_saldo_e_recusada(self):
+        resp = self.client.post(reverse("financeiro:caixa_sangria", args=[self.caixa.id]), {"valor": "150"}, follow=True)
+        self.assertContains(resp, "Saldo insuficiente")
+        self.assertEqual(self.caixa.saldo_atual(), Decimal("100.00"))
+        self.client.post(reverse("financeiro:caixa_sangria", args=[self.caixa.id]), {"valor": "100"})
+        self.assertEqual(self.caixa.saldo_atual(), Decimal("0.00"))
+
+
+class QuitacaoEmAtrasoTests(TestCase):
+    setUp = FluxoFinanceiroTests.setUp
+    setUp_base = TituloTests.setUp
+    titulo_pagar = TituloTests.titulo_pagar
+    titulo_receber = FluxoFinanceiroTests.titulo_receber
+
+    def vencido(self, titulo):
+        titulo.data_vencimento = date(2026, 3, 1); titulo.save()
+        return titulo
+
+    def quitar(self, titulo, **campos):
+        dados = {"data_pagamento": "2026-03-11", **campos}
+        return self.client.post(reverse("financeiro:titulo_confirmar_quitacao", args=[titulo.tipo, titulo.id]),
+                                dados, follow=True)
+
+    def test_vencido_sem_encargos_exige_confirmacao(self):
+        titulo = self.vencido(self.titulo_pagar())
+        resp = self.quitar(titulo)
+        titulo.refresh_from_db()
+        self.assertEqual(titulo.status, "pendente")
+        self.assertContains(resp, "vencido há 10 dia(s)")
+
+    def test_confirmacao_fica_registrada_com_o_usuario(self):
+        titulo = self.vencido(self.titulo_receber())
+        self.quitar(titulo, confirmar_atraso="1")
+        titulo.refresh_from_db()
+        self.assertEqual(titulo.status, "pago")
+        self.assertIn("teste: confirmou a quitação em 11/03/2026, 10 dia(s) após o vencimento", titulo.observacao)
+        self.assertIn("sem juros e sem multa", titulo.observacao)
+
+    def test_com_juros_nao_pede_confirmacao(self):
+        titulo = self.vencido(self.titulo_pagar())
+        self.quitar(titulo, valor_juros="1.00")
+        titulo.refresh_from_db()
+        self.assertEqual(titulo.status, "pago")
+        self.assertNotIn("confirmou", titulo.observacao)
+
+    def test_em_dia_nao_pede_confirmacao(self):
+        titulo = self.titulo_pagar()
+        self.quitar(titulo, data_pagamento=titulo.data_vencimento.isoformat())
+        titulo.refresh_from_db()
+        self.assertEqual(titulo.status, "pago")
+
+    def test_tela_mostra_aviso_de_vencido(self):
+        titulo = self.vencido(self.titulo_pagar())
+        resp = self.client.get(reverse("financeiro:pagar_titulo", args=[titulo.id]))
+        self.assertContains(resp, "Título vencido")
+        self.assertContains(resp, 'name="confirmar_atraso"')

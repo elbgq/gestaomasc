@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load permissoes %}
+
+{% block title %}Livro Diário{% endblock %}
+
+{% block content %}
+{% include "contabil/_impressao.html" %}
+<div class="container mt-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h1 class="h3 mb-0">Livro Diário</h1>
+        <div class="d-flex gap-2 no-print">
+            {% pode "contabil:lancamento_criar" as pode_criar %}{% if pode_criar %}<a href="{% url 'contabil:lancamento_criar' %}" class="btn btn-primary"><i class="bi bi-plus-circle"></i> Novo lançamento</a>{% endif %}
+            <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+        </div>
+    </div>
+    <p class="small text-body-secondary mb-3">De {{ inicio|date:"d/m/Y" }} a {{ fim|date:"d/m/Y" }} · {{ lancamentos|length }} lançamento{{ lancamentos|length|pluralize }} · total R$ {{ total|floatformat:"2g" }}</p>
+
+    <form method="get" class="row g-2 align-items-end mb-3 no-print">
+        {% include "contabil/_periodo.html" %}
+        <div class="col-md-3">
+            <label class="form-label small mb-0" for="f-origem">Origem</label>
+            <select name="origem" id="f-origem" class="form-select">
+                <option value="">Todas</option>
+                {% for codigo, nome in origens %}<option value="{{ codigo }}" {% if origem == codigo %}selected{% endif %}>{{ nome }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2"><button class="btn btn-outline-primary w-100">Filtrar</button></div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead class="table-dark">
+                <tr><th style="width: 100px;">Data</th><th style="width: 60px;">Nº</th><th>Conta / histórico</th><th class="text-end" style="width: 130px;">Débito</th><th class="text-end" style="width: 130px;">Crédito</th></tr>
+            </thead>
+            <tbody>
+                {% for l in lancamentos %}
+                <tr class="table-light">
+                    <td>{{ l.data|date:"d/m/Y" }}</td>
+                    <td><a href="{% url 'contabil:lancamento_detalhe' l.pk %}">{{ l.numero }}</a></td>
+                    <td colspan="3" class="fw-semibold">{{ l.historico }}
+                        {% if l.origem != "MANUAL" %}<span class="badge text-bg-light border ms-1">{{ l.get_origem_display }}</span>{% endif %}
+                        {% if l.foi_estornado %}<span class="badge text-bg-warning ms-1">estornado</span>{% endif %}
+                    </td>
+                </tr>
+                {% for p in l.partidas.all %}
+                <tr>
+                    <td></td><td></td>
+                    <td>{% if p.tipo == "C" %}<span class="ms-4"></span>{% endif %}{{ p.conta }}{% if p.historico %} <span class="small text-body-secondary">· {{ p.historico }}</span>{% endif %}</td>
+                    <td class="text-end">{% if p.tipo == "D" %}{{ p.valor|floatformat:"2g" }}{% endif %}</td>
+                    <td class="text-end">{% if p.tipo == "C" %}{{ p.valor|floatformat:"2g" }}{% endif %}</td>
+                </tr>
+                {% endfor %}
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted">Nenhum lançamento no período.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

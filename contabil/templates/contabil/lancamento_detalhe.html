@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load permissoes %}
+
+{% block title %}Lançamento {{ lanc.numero }}{% endblock %}
+
+{% block content %}
+{% include "contabil/_impressao.html" %}
+<div class="container mt-4" style="max-width: 980px;">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h3 mb-0">Lançamento {{ lanc.numero }}</h1>
+        <div class="d-flex gap-2 no-print">
+            {% pode "contabil:lancamento_criar" as pode_criar %}{% if pode_criar %}<a href="{% url 'contabil:lancamento_criar' %}" class="btn btn-primary"><i class="bi bi-plus-circle"></i> Novo lançamento</a>{% endif %}
+            {% pode "contabil:lancamento_estornar" as pode_estornar %}
+            {% if pode_estornar and not estorno and not lanc.estorno_de_id %}<a href="{% url 'contabil:lancamento_estornar' lanc.pk %}" class="btn btn-outline-danger"><i class="bi bi-arrow-counterclockwise"></i> Estornar</a>{% endif %}
+            <a href="{% url 'contabil:diario' %}?inicio={{ lanc.data|date:'Y-m-d' }}&fim={{ lanc.data|date:'Y-m-d' }}" class="btn btn-secondary">Diário</a>
+        </div>
+    </div>
+
+    {% if estorno %}<div class="alert alert-warning py-2">Este lançamento foi estornado pelo <a href="{% url 'contabil:lancamento_detalhe' estorno.pk %}">lançamento {{ estorno.numero }}</a> em {{ estorno.data|date:"d/m/Y" }}.</div>{% endif %}
+    {% if lanc.estorno_de %}<div class="alert alert-info py-2">Este lançamento é o estorno do <a href="{% url 'contabil:lancamento_detalhe' lanc.estorno_de.pk %}">lançamento {{ lanc.estorno_de.numero }}</a>.</div>{% endif %}
+
+    <dl class="row mb-3">
+        <dt class="col-sm-3">Data</dt><dd class="col-sm-9">{{ lanc.data|date:"d/m/Y" }}</dd>
+        <dt class="col-sm-3">Histórico</dt><dd class="col-sm-9">{{ lanc.historico }}</dd>
+        <dt class="col-sm-3">Origem</dt><dd class="col-sm-9">{{ lanc.get_origem_display }}</dd>
+        {% if documento_nome %}<dt class="col-sm-3">Documento</dt><dd class="col-sm-9">{% if documento_url %}<a href="{{ documento_url }}">{{ documento_nome }}</a>{% else %}{{ documento_nome }}{% endif %}</dd>{% endif %}
+        <dt class="col-sm-3">Registrado por</dt><dd class="col-sm-9">{% if lanc.usuario %}{{ lanc.usuario.get_full_name|default:lanc.usuario.username }}{% else %}sistema{% endif %} em {{ lanc.criado_em|date:"d/m/Y H:i" }}</dd>
+    </dl>
+
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead class="table-dark">
+                <tr><th>Conta</th><th>Complemento</th><th class="text-end">Débito</th><th class="text-end">Crédito</th></tr>
+            </thead>
+            <tbody>
+                {% for p in partidas %}
+                <tr>
+                    <td>{% if p.tipo == "C" %}<span class="ms-3"></span>{% endif %}{{ p.conta }}</td>
+                    <td class="small">{{ p.historico }}</td>
+                    <td class="text-end">{% if p.tipo == "D" %}{{ p.valor|floatformat:"2g" }}{% endif %}</td>
+                    <td class="text-end">{% if p.tipo == "C" %}{{ p.valor|floatformat:"2g" }}{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr class="fw-semibold"><td colspan="2" class="text-end">Totais</td><td class="text-end">{{ total_debitos|floatformat:"2g" }}</td><td class="text-end">{{ total_creditos|floatformat:"2g" }}</td></tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+{% endblock %}

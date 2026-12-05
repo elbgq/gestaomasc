@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}Novo lançamento contábil{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h1 class="h3 mb-2">Novo lançamento contábil</h1>
+    <p class="small text-body-secondary mb-3">
+        Cada linha é uma conta, a débito ou a crédito. O lançamento só é gravado quando o total dos débitos é igual ao dos créditos.
+        Depois de gravado ele não é alterado: para corrigir, use o estorno.
+    </p>
+
+    {% if erros %}
+    <div class="alert alert-danger py-2"><ul class="mb-0">{% for e in erros %}<li>{{ e }}</li>{% endfor %}</ul></div>
+    {% endif %}
+    {% for e in formset.non_form_errors %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
+
+    <form method="post" id="form-lancamento" novalidate>
+        {% csrf_token %}
+        <div class="row g-3 mb-3">
+            <div class="col-md-2">
+                <label class="form-label" for="{{ form.data.id_for_label }}">{{ form.data.label }}</label>
+                {{ form.data }}
+                {% for e in form.data.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                <div class="form-text">A partir de {{ config.data_inicio|date:"d/m/Y" }}.</div>
+            </div>
+            <div class="col-md-7">
+                <label class="form-label" for="{{ form.historico.id_for_label }}">{{ form.historico.label }}</label>
+                {{ form.historico }}
+                {% for e in form.historico.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="{{ form.origem.id_for_label }}">{{ form.origem.label }}</label>
+                {{ form.origem }}
+                <div class="form-text">Use "Saldos de abertura" para os saldos iniciais.</div>
+            </div>
+        </div>
+
+        {{ formset.management_form }}
+        <div class="table-responsive">
+            <table class="table align-middle mb-2" id="tabela-partidas">
+                <thead class="table-dark">
+                    <tr>
+                        <th style="min-width: 280px;">Conta</th>
+                        <th class="text-end" style="width: 150px;">Débito</th>
+                        <th class="text-end" style="width: 150px;">Crédito</th>
+                        <th style="min-width: 200px;">Complemento</th>
+                        <th class="col-acoes"></th>
+                    </tr>
+                </thead>
+                <tbody id="linhas">
+                    {% for f in formset %}
+                    <tr class="linha-partida">
+                        <td>{{ f.conta }}{% for e in f.non_field_errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</td>
+                        <td>{{ f.debito }}{% for e in f.debito.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</td>
+                        <td>{{ f.credito }}{% for e in f.credito.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</td>
+                        <td>{{ f.historico }}</td>
+                        <td class="text-center"><button type="button" class="btn btn-sm btn-outline-secondary btn-acao limpar-linha" title="Limpar linha" aria-label="Limpar linha"><i class="bi bi-x-lg" aria-hidden="true"></i></button></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr class="fw-semibold">
+                        <td class="text-end">Totais</td>
+                        <td class="text-end" id="total-debito">0,00</td>
+                        <td class="text-end" id="total-credito">0,00</td>
+                        <td colspan="2" id="situacao" class="small"></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <template id="modelo-linha">
+            <tr class="linha-partida">
+                <td>{{ formset.empty_form.conta }}</td>
+                <td>{{ formset.empty_form.debito }}</td>
+                <td>{{ formset.empty_form.credito }}</td>
+                <td>{{ formset.empty_form.historico }}</td>
+                <td class="text-center"><button type="button" class="btn btn-sm btn-outline-secondary btn-acao limpar-linha" title="Limpar linha" aria-label="Limpar linha"><i class="bi bi-x-lg" aria-hidden="true"></i></button></td>
+            </tr>
+        </template>
+
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            <button type="button" class="btn btn-outline-primary" id="nova-linha"><i class="bi bi-plus-lg"></i> Mais uma linha</button>
+            <span class="flex-grow-1"></span>
+            <button type="submit" class="btn btn-success">Gravar lançamento</button>
+            <a href="{% url 'contabil:diario' %}" class="btn btn-secondary">Voltar</a>
+        </div>
+    </form>
+</div>
+
+<script>
+// Soma débitos e créditos enquanto se digita e mostra a diferença
+(function () {
+    const corpo = document.getElementById("linhas");
+    const total = document.getElementById("id_partidas-TOTAL_FORMS");
+    const modelo = document.getElementById("modelo-linha").innerHTML;
+
+    function ler(texto) {
+        texto = (texto || "").replace(/R\$|\s/g, "");
+        if (!texto) return 0;
+        if (texto.indexOf(",") >= 0) texto = texto.replace(/\./g, "").replace(",", ".");
+        const n = parseFloat(texto);
+        return isNaN(n) ? 0 : Math.round(n * 100);
+    }
+    function brl(centavos) {
+        return (centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function somar() {
+        let d = 0, c = 0;
+        corpo.querySelectorAll(".campo-debito").forEach(function (i) { d += ler(i.value); });
+        corpo.querySelectorAll(".campo-credito").forEach(function (i) { c += ler(i.value); });
+        document.getElementById("total-debito").textContent = brl(d);
+        document.getElementById("total-credito").textContent = brl(c);
+        const sit = document.getElementById("situacao");
+        if (d === 0 && c === 0) { sit.textContent = ""; sit.className = "small"; }
+        else if (d === c) { sit.textContent = "Débitos e créditos conferem."; sit.className = "small text-success"; }
+        else { sit.textContent = "Diferença: R$ " + brl(Math.abs(d - c)) + (d > c ? " a mais no débito" : " a mais no crédito"); sit.className = "small text-danger"; }
+    }
+    corpo.addEventListener("input", function (e) {
+        // Débito e crédito na mesma linha não combinam: ao digitar num, limpa o outro
+        const linha = e.target.closest("tr");
+        if (e.target.classList.contains("campo-debito") && e.target.value) linha.querySelector(".campo-credito").value = "";
+        if (e.target.classList.contains("campo-credito") && e.target.value) linha.querySelector(".campo-debito").value = "";
+        somar();
+    });
+    corpo.addEventListener("click", function (e) {
+        const botao = e.target.closest(".limpar-linha");
+        if (!botao) return;
+        botao.closest("tr").querySelectorAll("input, select").forEach(function (i) { i.value = ""; });
+        somar();
+    });
+    document.getElementById("nova-linha").addEventListener("click", function () {
+        const n = parseInt(total.value, 10);
+        corpo.insertAdjacentHTML("beforeend", modelo.replace(/__prefix__/g, n));
+        total.value = n + 1;
+    });
+    somar();
+})();
+</script>
+{% endblock %}

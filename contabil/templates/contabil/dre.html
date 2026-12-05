@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}DRE contábil{% endblock %}
+
+{% block content %}
+{% include "contabil/_impressao.html" %}
+<div class="container mt-4" style="max-width: 980px;">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h1 class="h3 mb-0">Demonstração do Resultado (DRE contábil)</h1>
+        <button type="button" class="btn btn-outline-secondary no-print" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+    </div>
+    <p class="small text-body-secondary mb-3">De {{ inicio|date:"d/m/Y" }} a {{ fim|date:"d/m/Y" }}, pelas contas de receita, custo e despesa do plano de contas. A coluna % é sobre a receita líquida. A DRE gerencial (pelas categorias do Financeiro) continua em Relatórios.</p>
+
+    <form method="get" class="row g-2 align-items-end mb-3 no-print">
+        {% include "contabil/_periodo.html" %}
+        <div class="col-md-2"><button class="btn btn-outline-primary w-100">Filtrar</button></div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead class="table-dark"><tr><th>Descrição</th><th class="text-end">R$</th><th class="text-end" style="width: 90px;">%</th></tr></thead>
+            <tbody>
+                {% for linha in estrutura %}
+                {% if linha.grupo %}
+                    {% if linha.grupo.contas or linha.grupo.chave == "receita_bruta" %}
+                    <tr class="fw-semibold"><td>{{ linha.grupo.titulo }}</td><td class="text-end text-nowrap">{{ linha.grupo.total|floatformat:"2g" }}</td><td class="text-end small">{% if linha.percentual is not None %}{{ linha.percentual|floatformat:1 }}%{% endif %}</td></tr>
+                    {% for c in linha.grupo.contas %}
+                    <tr class="small"><td><span class="ms-3"><a href="{% url 'contabil:razao' %}?conta={{ c.conta.pk }}&inicio={{ inicio|date:'Y-m-d' }}&fim={{ fim|date:'Y-m-d' }}" class="text-reset">{{ c.conta.codigo }} {{ c.conta.nome }}</a></span></td><td class="text-end text-nowrap">{{ c.valor|floatformat:"2g" }}</td><td></td></tr>
+                    {% endfor %}
+                    {% endif %}
+                {% else %}
+                    <tr class="{% if linha.final %}table-secondary fw-bold{% else %}fw-semibold border-top border-2{% endif %}"><td>= {{ linha.subtotal }}</td><td class="text-end text-nowrap {% if linha.valor < 0 %}text-danger{% endif %}">{{ linha.valor|floatformat:"2g" }}</td><td class="text-end small">{% if linha.percentual is not None %}{{ linha.percentual|floatformat:1 }}%{% endif %}</td></tr>
+                {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

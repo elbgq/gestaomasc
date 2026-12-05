@@ -11,6 +11,8 @@ from comercial.forms import (
 from django.shortcuts import render, redirect, get_object_or_404
 from django.core.exceptions import ValidationError
 from django.db import transaction
+
+from contabil.automatico import contabilizar_venda
 from django.http import JsonResponse
 from django.core.paginator import Paginator
 from django.db.models import F, Sum
@@ -162,6 +164,9 @@ def venda_editar(request, venda_id):
                     venda.status = "finalizada"
                     venda.data_finalizacao = venda.data_finalizacao or timezone.now()
                     venda.save()
+
+                    # Lançamento contábil da venda e do CMV (refeito se a venda já estava finalizada)
+                    contabilizar_venda(venda, usuario=request.user)
 
                 return redirect("comercial:venda_detalhe", venda.id)
             except DescontoVendaErro as erro:
@@ -440,6 +445,9 @@ def venda_parcelamento(request, venda_id):
                 venda.data_finalizacao = venda.data_finalizacao or timezone.now()
                 venda.save()
 
+                # Lançamento contábil da venda e do CMV (refeito se a venda já estava finalizada)
+                contabilizar_venda(venda, usuario=request.user)
+
             return redirect("comercial:venda_detalhe", venda.id)
     else:
         form = ParcelamentoForm()
@@ -495,6 +503,9 @@ def estornar_venda(venda):
         # 7. Atualizar status da venda
         venda.status = "cancelada"
         venda.save()
+
+        # 8. Estorna o lançamento contábil da venda e do CMV
+        contabilizar_venda(venda)
 
         return True
 

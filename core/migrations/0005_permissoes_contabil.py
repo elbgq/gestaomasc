@@ -1,0 +1,34 @@
+from django.contrib.auth.management import create_permissions
+from django.db import migrations
+
+
+def dar_permissoes_contabil(apps, schema_editor):
+    from core.grupos import GRUPOS_PADRAO, permissoes_do_grupo
+
+    # As permissões dos modelos novos só seriam criadas no fim do migrate; aqui precisamos delas antes
+    app_config = apps.get_app_config("contabil")
+    app_config.models_module = True
+    create_permissions(app_config, apps=apps, verbosity=0)
+    app_config.models_module = None
+
+    Group = apps.get_model("auth", "Group")
+    Permission = apps.get_model("auth", "Permission")
+    # Só acrescenta as permissões da contabilidade (Administrador: todas; Financeiro: consulta)
+    for nome, regras in GRUPOS_PADRAO.items():
+        grupo = Group.objects.filter(name=nome).first()
+        if not grupo:
+            continue
+        novas = [p for p in permissoes_do_grupo(Permission, regras) if p.content_type.app_label == "contabil"]
+        grupo.permissions.add(*novas)
+
+
+class Migration(migrations.Migration):
+
+    dependencies = [
+        ("core", "0004_permissoes_devolucao"),
+        ("contabil", "0001_initial"),
+    ]
+
+    operations = [
+        migrations.RunPython(dar_permissoes_contabil, migrations.RunPython.noop),
+    ]

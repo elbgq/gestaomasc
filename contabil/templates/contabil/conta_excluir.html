@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Excluir conta{% endblock %}
+
+{% block content %}
+<div class="container mt-4" style="max-width: 640px;">
+    <h1 class="h3 mb-3">Excluir conta {{ conta }}</h1>
+
+    {% if motivos %}
+    <div class="alert alert-warning">
+        <p class="mb-2">Esta conta não pode ser excluída porque {{ motivos|join:" e " }}.</p>
+        <p class="mb-0">Para tirar a conta de uso, inative-a. Ela deixa de aparecer para novos lançamentos e o histórico continua guardado.</p>
+    </div>
+    <form method="post" action="{% url 'contabil:conta_inativar' conta.pk %}" class="d-flex gap-2">
+        {% csrf_token %}
+        {% if conta.ativa %}<button type="submit" class="btn btn-secondary">Inativar a conta</button>{% endif %}
+        <a href="{% url 'contabil:plano_contas' %}" class="btn btn-outline-secondary">Voltar</a>
+    </form>
+    {% else %}
+    <p>A conta não tem contas abaixo dela nem categorias ligadas. A exclusão não pode ser desfeita.</p>
+    <form method="post" class="d-flex gap-2">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">Excluir</button>
+        <a href="{% url 'contabil:plano_contas' %}" class="btn btn-secondary">Voltar</a>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

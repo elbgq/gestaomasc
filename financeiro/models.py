@@ -46,6 +46,18 @@ class FinanceiroCategoria(models.Model):
         help_text="Define onde esta categoria aparece no DRE",
         verbose_name="Grupo DRE"
     )
+    # Conta do plano de contas onde a contabilidade lança os valores desta categoria.
+    # Só contas analíticas. Se ficar vazia ao salvar pela tela, o sistema sugere uma (contabil/plano_padrao.py).
+    conta_contabil = models.ForeignKey(
+        "contabil.ContaContabil",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="categorias_financeiras",
+        limit_choices_to={"tipo": "A"},
+        verbose_name="Conta contábil",
+        help_text="Conta do plano de contas onde a contabilidade lança esta categoria",
+    )
 
     class Meta:
         verbose_name = "Categoria Financeira"
@@ -295,6 +307,17 @@ class Caixa(models.Model):
     saldo_inicial = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     data_abertura = models.DateField(auto_now_add=True)
     ativo = models.BooleanField(default=True)
+    # Conta do plano de contas deste caixa ou banco (Caixa, Bancos conta movimento...).
+    # Ligada sozinha pelo nome ao criar; muda-se em Contabilidade > Regras de contabilização.
+    conta_contabil = models.ForeignKey(
+        "contabil.ContaContabil",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="caixas_financeiros",
+        limit_choices_to={"tipo": "A"},
+        verbose_name="Conta contábil",
+    )
 
     def saldo_atual(self):
         # Calcula o saldo atual do caixa com apenas UMA consulta ao banco.

@@ -35,6 +35,7 @@ urlpatterns = [
     path('comercial/', include('comercial.urls', namespace='comercial')),
     path('financeiro/', include('financeiro.urls', namespace='financeiro')),
     path('relatorios/', include('relatorios.urls', namespace='relatorios')),
+    path('contabil/', include('contabil.urls', namespace='contabil')),
 
     path('admin/', admin.site.urls),
 ]

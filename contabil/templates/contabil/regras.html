@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}Regras de contabilização{% endblock %}
+
+{% block content %}
+<div class="container mt-4" style="max-width: 980px;">
+    <h1 class="h3 mb-2">Regras de contabilização</h1>
+    <p class="small text-body-secondary mb-3">
+        Compras, vendas, devoluções, contas a pagar e a receber do Financeiro e movimentos de caixa são lançados
+        na contabilidade sozinhos usando estas contas. Despesas e receitas usam a conta ligada à categoria
+        (Contabilidade > Categorias e contas).
+        A troca de uma conta vale para os próximos lançamentos; os já gravados não mudam.
+        {% if not config.contabilizar_automatico %}<br><strong class="text-danger">A contabilização automática está desligada em Configuração.</strong>{% endif %}
+    </p>
+    {% if sem_conta %}<div class="alert alert-warning py-2">{% if sem_conta == 1 %}1 papel está{% else %}{{ sem_conta }} papéis estão{% endif %} sem conta. Operações que precisarem dele ficarão pendentes.</div>{% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead class="table-dark">
+                    <tr><th>Papel</th><th>Conta contábil</th><th class="d-none d-lg-table-cell">Padrão</th></tr>
+                </thead>
+                {% for grupo in grupos %}
+                <tbody>
+                    <tr class="table-secondary"><th colspan="3">{{ grupo.titulo }}</th></tr>
+                    {% for linha in grupo.linhas %}
+                    <tr>
+                        <td>{{ linha.nome }}</td>
+                        <td style="min-width: 280px;">
+                            <select name="conta_{{ linha.papel }}" class="form-select form-select-sm">
+                                {% if not linha.regra %}<option value="" selected>(escolha a conta)</option>{% endif %}
+                                {% if linha.regra and not linha.regra.conta.ativa %}
+                                <option value="{{ linha.regra.conta_id }}" selected>{{ linha.regra.conta }} (inativa)</option>
+                                {% endif %}
+                                {% for conta in analiticas %}
+                                <option value="{{ conta.pk }}" {% if linha.regra and conta.pk == linha.regra.conta_id %}selected{% endif %}>{{ conta }}</option>
+                                {% endfor %}
+                            </select>
+                            {% if linha.regra and not linha.regra.conta.ativa %}<div class="text-danger small">Conta inativa: escolha outra.</div>{% endif %}
+                        </td>
+                        <td class="d-none d-lg-table-cell small">
+                            {% if linha.padrao %}
+                                {% if linha.regra and linha.padrao.pk == linha.regra.conta_id %}<span class="text-success"><i class="bi bi-check2"></i> igual</span>
+                                {% else %}{{ linha.padrao }}{% endif %}
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% endfor %}
+                {% if caixas %}
+                <tbody>
+                    <tr class="table-secondary"><th colspan="3">Caixas e bancos do Financeiro</th></tr>
+                    {% for caixa in caixas %}
+                    <tr>
+                        <td>{{ caixa.nome }}{% if not caixa.ativo %} <span class="text-body-secondary small">(inativo)</span>{% endif %}</td>
+                        <td style="min-width: 280px;">
+                            <select name="caixa_{{ caixa.pk }}" class="form-select form-select-sm">
+                                <option value="" {% if not caixa.conta_contabil_id %}selected{% endif %}>(usa a conta do papel "Caixa")</option>
+                                {% if caixa.conta_contabil and not caixa.conta_contabil.ativa %}
+                                <option value="{{ caixa.conta_contabil_id }}" selected>{{ caixa.conta_contabil }} (inativa)</option>
+                                {% endif %}
+                                {% for conta in analiticas %}
+                                <option value="{{ conta.pk }}" {% if conta.pk == caixa.conta_contabil_id %}selected{% endif %}>{{ conta }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td class="d-none d-lg-table-cell small text-body-secondary">Disponível (1.1.01)</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% endif %}
+            </table>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-success">Salvar</button>
+            <a href="{% url 'contabil:plano_contas' %}" class="btn btn-secondary">Voltar ao plano de contas</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
