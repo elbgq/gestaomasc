@@ -5,6 +5,45 @@
 {% block content %}
 <div class="container mt-4">
     <h1 class="h3 mb-2">Novo lançamento contábil</h1>
+    <!-- Orientação: o que lançar aqui -->
+    <div class="alert alert-info py-2" role="note">
+        <div class="d-flex gap-2 align-items-start">
+            <i class="bi bi-info-circle-fill mt-1"></i>
+            <div class="w-100">
+                <strong>Lance aqui só o que o sistema não contabiliza sozinho.</strong>
+                Vendas, compras, devoluções e tudo o que passa pelo Financeiro já geram lançamentos contábeis automáticos.
+                <details class="mt-1">
+                    <summary class="fw-semibold">Ver o que lançar aqui e o que não lançar</summary>
+                    <div class="row mt-2 small">
+                        <div class="col-md-6">
+                            <p class="fw-semibold mb-1 text-success">✔ Lance aqui</p>
+                            <ul class="mb-2">
+                                <li><strong>Saldos de abertura</strong> das contas (origem "Saldos de abertura").</li>
+                                <li><strong>Depreciação</strong> do imobilizado, todo mês: D 6.1.01.011 Depreciação / C 1.2.01.090 (-) Depreciação acumulada.</li>
+                                <li><strong>Provisões</strong> de competência, como férias, 13º salário e IRPJ/CSLL: D despesa / C conta do passivo.</li>
+                                <li><strong>Movimentos do patrimônio líquido:</strong> integralização de capital (3.1.01.001), distribuição de lucros, destinação do resultado.</li>
+                                <li><strong>Transferências entre contas</strong> que o Financeiro não registra, como depósito do caixa no banco: D 1.1.01.002 Bancos / C 1.1.01.001 Caixa.</li>
+                                <li><strong>Ajustes e reclassificações</strong> pedidos pela contabilidade.</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <p class="fw-semibold mb-1 text-danger">✘ Não lance aqui (já é automático)</p>
+                            <ul class="mb-2">
+                                <li><strong>Vendas, compras e devoluções</strong>, com CMV e CSP: lançadas pelo Comercial.</li>
+                                <li><strong>Despesas, receitas, contas a pagar e a receber</strong> e seus pagamentos: lançadas pelo Financeiro.</li>
+                                <li><strong>Sangria e reforço de caixa:</strong> lançados pelo Financeiro → Caixa.</li>
+                            </ul>
+                            <p class="mb-2">Lançar de novo aqui algo que já é automático <strong>duplica</strong> os valores no Balanço e no DRE.</p>
+                        </div>
+                    </div>
+                    <p class="small mb-0">
+                        Para corrigir um lançamento já gravado, não crie outro com valores contrários: abra o lançamento e use <strong>Estornar</strong>.
+                        Se um documento do Comercial ou do Financeiro não foi contabilizado, veja Contabilidade → Pendências.
+                    </p>
+                </details>
+            </div>
+        </div>
+    </div>
     <p class="small text-body-secondary mb-3">
         Cada linha é uma conta, a débito ou a crédito. O lançamento só é gravado quando o total dos débitos é igual ao dos créditos.
         Depois de gravado ele não é alterado: para corrigir, use o estorno.

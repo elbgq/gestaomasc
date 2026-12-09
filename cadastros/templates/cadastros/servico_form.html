@@ -51,6 +51,18 @@
                     {{ form.preco_maximo|add_class:"form-control" }}
                 </div>
 
+                <div class="col-md-4">
+                    <label for="id_tempo_padrao" class="form-label">Tempo padrão (horas por unidade)</label>
+                    {{ form.tempo_padrao|add_class:"form-control" }}
+                    <div class="form-text">Ex.: 0,5 = 30 minutos. Usado no CSP (custo dos serviços).</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label for="id_insumos_padrao" class="form-label">Insumos padrão (R$ por unidade)</label>
+                    {{ form.insumos_padrao|add_class:"form-control" }}
+                    <div class="form-text">Fita, conectores, buchas... Material vendido como produto não entra aqui.</div>
+                </div>
+
             </div>
 
             <div class="mt-4 d-flex gap-2">

@@ -1,6 +1,6 @@
 # cadastros/forms.py
 from django import forms
-from .models import Produto, Servico, Contato, ConfiguracaoPreco, formatar_documento
+from .models import Produto, Servico, Contato, ConfiguracaoPreco, CustoHoraServico, formatar_documento
 from gestaomasc.utils.forms_mixins import MoedaMaskMixin
 
 
@@ -39,12 +39,43 @@ class ConfiguracaoPrecoForm(forms.ModelForm):
 class ServicoForm(MoedaMaskMixin, forms.ModelForm):
     class Meta:
         model = Servico
-        fields = ["codsv", "descricao", "unidade", "categoria", "preco_servico", "preco_minimo", "preco_maximo"]
+        fields = ["codsv", "descricao", "unidade", "categoria", "preco_servico", "preco_minimo", "preco_maximo",
+                  "tempo_padrao", "insumos_padrao"]
+        # Aceitam vírgula (0,5 h; R$ 2,50)
+        localized_fields = ["tempo_padrao", "insumos_padrao"]
+
+
+# Custo-hora do mês (MOD e ferramentas) usado no CSP das vendas de serviço
+class CustoHoraServicoForm(forms.ModelForm):
+    competencia = forms.DateField(
+        label="Competência (mês)", input_formats=["%Y-%m", "%m/%Y", "%Y-%m-%d", "%d/%m/%Y"],
+        widget=forms.DateInput(attrs={"type": "month"}, format="%Y-%m"),
+    )
+
+    class Meta:
+        model = CustoHoraServico
+        fields = ["competencia", "custo_mod_mensal", "horas_produtivas", "custo_ferramentas_mensal", "observacao"]
+        localized_fields = ["custo_mod_mensal", "horas_produtivas", "custo_ferramentas_mensal"]
+
+    def clean_competencia(self):
+        competencia = self.cleaned_data["competencia"].replace(day=1)
+        existe = CustoHoraServico.objects.filter(competencia=competencia).exclude(pk=self.instance.pk)
+        if existe.exists():
+            raise forms.ValidationError("Já existe custo-hora para este mês. Edite o registro dele.")
+        return competencia
 
 class ContatoForm(forms.ModelForm):
     class Meta:
         model = Contato
         fields = ["nome", "tipo", "documento", "telefone", "email", "categoria_padrao"]
+
+    # A categoria padrão serve aos lançamentos manuais: as exclusivas do Comercial ficam de fora
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        campo = self.fields.get("categoria_padrao")
+        if campo is not None:
+            from financeiro.models import FinanceiroCategoria
+            campo.queryset = FinanceiroCategoria.para_lancamento_manual(self.instance.categoria_padrao_id).order_by("tipo", "nome")
 
     # Grava CPF/CNPJ sempre com a pontuação, digitado com ou sem ela
     def clean_documento(self):
@@ -52,10 +83,15 @@ class ContatoForm(forms.ModelForm):
         return formatar_documento(documento) or None
 
 
-# Cadastro rápido de cliente, aberto na tela de venda (o tipo é sempre Cliente)
+# Cadastro rápido de contato, aberto num modal. Na tela de venda o tipo não é enviado e fica Cliente;
+# no Novo lançamento do Financeiro o usuário escolhe o tipo (Fornecedor, Beneficiário, Cliente, Outro).
 class ClienteRapidoForm(ContatoForm):
     class Meta(ContatoForm.Meta):
-        fields = ["nome", "documento", "telefone", "email"]
+        fields = ["nome", "tipo", "documento", "telefone", "email"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["tipo"].required = False
 
     def clean(self):
         dados = super().clean()
@@ -69,7 +105,7 @@ class ClienteRapidoForm(ContatoForm):
         return dados
 
     def save(self, commit=True):
-        self.instance.tipo = "CLIENTE"
+        self.instance.tipo = self.cleaned_data.get("tipo") or "CLIENTE"
         return super().save(commit)
 
 

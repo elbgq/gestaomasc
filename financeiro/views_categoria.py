@@ -41,7 +41,7 @@ class CategoriaFormMixin:
     # A conta contábil é opcional na tela: se ficar vazia, o sistema escolhe a mais provável
     # pelo nome, pelo grupo DRE e pelo tipo (contabil/plano_padrao.py).
     model = FinanceiroCategoria
-    fields = ["nome", "tipo", "grupo_dre", "conta_contabil"]
+    fields = ["nome", "tipo", "grupo_dre", "conta_contabil", "uso_comercial"]
     template_name = "financeiro/categoria_form.html"
     success_url = reverse_lazy("financeiro:categoria_list")
 
@@ -75,4 +75,4 @@ class CategoriaDeleteView(DeleteView):
     model = FinanceiroCategoria
     template_name = "financeiro/categoria_confirm_delete.html"
     success_url = reverse_lazy("financeiro:categoria_list")
-    
+    

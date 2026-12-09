@@ -25,7 +25,7 @@
         <tbody>
             {% for item in itens %}
             <tr>
-                <td>{{ item.produto.descricao }}</td>
+                <td>{{ item.produto.descricao|default:"—" }}</td>
                 <td class="text-end">{{ item.quantidade }}</td>
                 <td class="text-end">R$ {{ item.custo_medio|floatformat:2 }}</td>
                 <td class="text-end">R$ {{ item.total_cmv|floatformat:2 }}</td>

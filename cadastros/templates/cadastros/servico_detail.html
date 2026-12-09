@@ -43,6 +43,22 @@
 
             </dl>
 
+            {% if csp %}
+            <h6 class="mt-3">Custo padrão (CSP) por unidade</h6>
+            <table class="table table-sm w-auto">
+                <tbody>
+                <tr><th>Tempo padrão</th><td class="text-end">{% if obj.tempo_padrao is not None %}{{ obj.tempo_padrao }} h{% else %}<span class="text-warning">não informado</span>{% endif %}</td></tr>
+                <tr><th>Mão de obra{% if csp.custo_hora_mod %} ({{ csp.custo_hora_mod|floatformat:2 }}/h){% endif %}</th><td class="text-end">R$ {{ csp.custo_mod|floatformat:2 }}</td></tr>
+                <tr><th>Ferramentas{% if csp.custo_hora_ferramentas %} ({{ csp.custo_hora_ferramentas|floatformat:2 }}/h){% endif %}</th><td class="text-end">R$ {{ csp.custo_ferramentas|floatformat:2 }}</td></tr>
+                <tr><th>Insumos</th><td class="text-end">R$ {{ csp.custo_insumos|floatformat:2 }}</td></tr>
+                <tr class="fw-semibold"><th>CSP</th><td class="text-end">R$ {{ csp.total|floatformat:2 }}</td></tr>
+                <tr><th>Lucro bruto no preço atual</th><td class="text-end">R$ {{ margem|floatformat:2 }}</td></tr>
+                </tbody>
+            </table>
+            {% if csp.avisos %}<p class="small text-warning">{{ csp.avisos|join:"; " }}.</p>{% endif %}
+            {% if csp.competencia %}<p class="small text-muted">Custo-hora de {{ csp.competencia|date:"m/Y" }}.</p>{% endif %}
+            {% endif %}
+
             {% if reajustes %}
             <h6 class="mt-3">Histórico de reajustes</h6>
             <table class="table table-sm">
@@ -77,4 +93,4 @@
         </div>
     </div>
 </div>
-{% endblock %}
+{% endblock %}

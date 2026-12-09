@@ -74,7 +74,7 @@
     <tbody>
         {% for mov in movimentacoes %}
         <tr>
-            <td>{{ mov.produto.descricao }}</td>
+            <td>{{ mov.produto.descricao|default:"—" }}</td>
             <td>{{ mov.quantidade }}</td>
             <td>R$ {{ mov.preco }}</td>
             <td>{{ mov.data|date:"d/m/Y H:i" }}</td>

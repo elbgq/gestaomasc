@@ -38,7 +38,7 @@
                     <tbody>
                         {% for l in linhas %}
                         <tr class="{% if not l.disponivel %}text-body-secondary{% endif %}">
-                            <td>{{ l.item.produto|default:l.item.servico }}{% if l.item.servico %} <span class="badge bg-secondary">serviço</span>{% endif %}</td>
+                            <td>{{ l.item.produto|default:l.item.servico|default:"—" }}{% if l.item.servico %} <span class="badge bg-secondary">serviço</span>{% endif %}</td>
                             <td class="text-end">{{ l.vendido|floatformat:"-3" }}</td>
                             <td class="text-end">{{ l.devolvido|floatformat:"-3" }}</td>
                             <td class="text-end">R$ {{ l.valor_unitario|floatformat:"2g" }}</td>
@@ -92,7 +92,7 @@
                     <tbody>
                         {% for i in plano.itens %}
                         <tr>
-                            <td>{{ i.item.produto|default:i.item.servico }}</td>
+                            <td>{{ i.item.produto|default:i.item.servico|default:"—" }}</td>
                             <td class="text-end">{{ i.quantidade|floatformat:"-3" }}</td>
                             <td class="text-end">R$ {{ i.valor|floatformat:"2g" }}</td>
                             {% if ver_custos %}<td class="text-end">{% if i.produto %}R$ {{ i.custo_total|floatformat:"2g" }}{% else %}—{% endif %}</td>{% endif %}

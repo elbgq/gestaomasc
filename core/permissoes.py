@@ -44,6 +44,8 @@ PERMISSOES = {
     "cadastros:servico_delete": "cadastros.delete_servico",
     "cadastros:importar_servicos": "cadastros.importar_csv",
     "cadastros:reajuste_servicos": "cadastros.reajustar_servicos",
+    "cadastros:custo_servicos": "cadastros.definir_custo_servicos",
+    "cadastros:tempos_servicos": "cadastros.definir_custo_servicos",
 
     "cadastros:contato_list": "cadastros.view_contato",
     "cadastros:contato_detail": "cadastros.view_contato",

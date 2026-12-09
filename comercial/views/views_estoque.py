@@ -245,6 +245,10 @@ def registrar_cmv(venda):
         venda.lucro_bruto = venda.total - venda.cmv
         venda.save()
 
+        # Custo padrão dos serviços da venda (CSP), recalculado junto com o CMV
+        from comercial.csp import registrar_csp
+        registrar_csp(venda)
+
 #====================================
 # CMV detalhado
 #==================================== 

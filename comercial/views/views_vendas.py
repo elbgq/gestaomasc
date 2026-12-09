@@ -32,6 +32,7 @@ from financeiro.models import (
 from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 from comercial.views.views_estoque import registrar_cmv, estornar_saidas_venda
+from comercial.csp import apagar_csp, avisos_csp
 from comercial.services.devolucoes import venda_tem_devolucao, total_devolvido, itens_devolviveis
 
 
@@ -207,6 +208,18 @@ def venda_list(request):
             "page_obj": page_obj
             })
 
+def agrupar_itens_venda(itens):
+    """Separa os itens da venda em mercadorias e serviços, com subtotal de cada grupo."""
+    mercadorias = [i for i in itens if i.produto_id]
+    servicos = [i for i in itens if not i.produto_id]
+    return {
+        "mercadorias": mercadorias,
+        "servicos": servicos,
+        "subtotal_mercadorias": sum((i.total for i in mercadorias), Decimal("0.00")),
+        "subtotal_servicos": sum((i.total for i in servicos), Decimal("0.00")),
+    }
+
+
 # Detalhes da venda "REVISADA"
 def venda_detalhe(request, venda_id):
     venda = get_object_or_404(Venda, id=venda_id)
@@ -226,8 +239,13 @@ def venda_detalhe(request, venda_id):
     return render(request, "comercial/venda_detalhe.html", {
         "venda": venda,
         "itens": itens,
+        "grupos": agrupar_itens_venda(itens),
         "movimento_caixa": movimento_caixa, # Usando a opção A
         "cmv_total": venda.cmv,
+        "csp_total": venda.csp,
+        "lucro_bruto": venda.total - venda.cmv - venda.csp,
+        "margem": ((venda.total - venda.cmv - venda.csp) / venda.total * 100) if venda.total else None,
+        "servicos_sem_custo": avisos_csp(venda) if venda.status == "finalizada" else [],
         "parcelas": parcelas,
         # Devoluções desta venda e se ainda há o que devolver
         "devolucoes": venda.devolucoes.order_by("data", "id"),
@@ -313,10 +331,7 @@ def conferir_desconto_venda(venda):
 # Função auxiliar par registrar financeiro da venda "REVISADA"
 def registrar_financeiro_venda(venda, parcelas, dias, data_inicial):
     # Categoria padrão para receita de vendas
-    categoria_receita, _ = FinanceiroCategoria.objects.get_or_create(
-        nome="Receita de Vendas",
-        defaults={"tipo": "R"}
-    )
+    categoria_receita = FinanceiroCategoria.do_comercial("Receita de Vendas", "R")
     ct = ContentType.objects.get_for_model(Venda)
 
     # 1. Apaga títulos pendentes antigos NÃO PAGOS
@@ -474,6 +489,7 @@ def estornar_venda(venda):
         estornar_saidas_venda(venda)
         CMVItem.objects.filter(venda=venda).delete()
         venda.cmv = 0
+        apagar_csp(venda)
 
         # 5. Estornar contas a receber (parcelas pendentes)
         titulos = titulos_da_venda(venda)
@@ -512,7 +528,7 @@ def estornar_venda(venda):
 # Recibo de venda
 def venda_recibo(request, venda_id):
     venda = get_object_or_404(Venda, id=venda_id)
-    itens = venda.itens.all()
+    itens = venda.itens.select_related("produto", "servico").all()
 
     # Cálculo do CMV total (opcional, mas útil no recibo)
     cmv_total = sum(
@@ -523,6 +539,7 @@ def venda_recibo(request, venda_id):
     return render(request, "comercial/venda_recibo.html", {
         "venda": venda,
         "itens": itens,
+        "grupos": agrupar_itens_venda(itens),
         "cmv_total": cmv_total,
         "lucro": venda.total - cmv_total,
     })

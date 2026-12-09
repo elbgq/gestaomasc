@@ -194,8 +194,11 @@ def buscar_titulo(tipo, pk):
 # Categoria sugerida para um contato: a padrão do cadastro ou, se não houver,
 # a última usada com ele num lançamento ou numa conta manual. tipo: "D", "R" ou None (qualquer).
 def categoria_sugerida(contato, tipo=None):
+    # Categorias de uso exclusivo do Comercial nunca são sugeridas num lançamento manual.
     def do_tipo(categoria):
-        return categoria if categoria and (tipo is None or categoria.tipo == tipo) else None
+        if categoria is None or categoria.uso_comercial:
+            return None
+        return categoria if tipo is None or categoria.tipo == tipo else None
 
     if do_tipo(contato.categoria_padrao):
         return contato.categoria_padrao, "padrao"
@@ -206,6 +209,7 @@ def categoria_sugerida(contato, tipo=None):
         FinanceiroPagar.objects.filter(contato=contato, origem="MANUAL"),
         FinanceiroReceber.objects.filter(cliente=contato, origem="MANUAL"),
     ):
+        qs = qs.filter(categoria__uso_comercial=False)
         if tipo:
             qs = qs.filter(categoria__tipo=tipo)
         ultimo = qs.select_related("categoria").order_by("-id").first()

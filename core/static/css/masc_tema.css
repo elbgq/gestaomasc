@@ -781,6 +781,29 @@ body:not(:has(.erp-sidebar)) .erp-content form input:not([type=hidden]):focus {
     color: var(--masc-texto);
 }
 
+/* Botão do olho (mostrar/ocultar senha) dentro do campo Senha */
+.login-entrada .login-olho {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 2.5rem;            /* área de toque confortável no celular */
+    height: 2.5rem;
+    margin-right: -.45rem;
+    padding: 0;
+    border: 0;
+    border-radius: .5rem;
+    background: transparent;
+    color: var(--login-turq);
+    cursor: pointer;
+}
+.login-entrada .login-olho:hover { color: var(--login-turq-escuro); background-color: rgba(42, 138, 134, .08); }
+.login-entrada .login-olho:focus-visible { outline: 2px solid var(--login-turq); outline-offset: 1px; }
+.login-entrada .login-olho i { font-size: 1.15rem; }
+/* Esconde o olho próprio do Edge para não aparecerem dois */
+.login-entrada input::-ms-reveal,
+.login-entrada input::-ms-clear { display: none; }
+
 .login-botao {
     margin-top: .4rem;
     width: 100%;

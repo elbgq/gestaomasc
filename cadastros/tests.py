@@ -266,6 +266,19 @@ class ClienteRapidoTests(TestCase):
     def test_so_aceita_post(self):
         self.assertEqual(self.client.get(self.url).status_code, 405)
 
+    def test_lancamento_cria_contato_com_o_tipo_escolhido(self):
+        resposta = self.client.post(self.url, {"nome": "Imobiliária X", "tipo": "FORNECEDOR", "documento": "",
+                                               "aceitar_existente": "qualquer"})
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(Contato.objects.get(nome="Imobiliária X").tipo, "FORNECEDOR")
+
+    def test_lancamento_oferece_contato_existente_de_qualquer_tipo(self):
+        fornecedor = Contato.objects.create(nome="Fornecedor", tipo="FORNECEDOR", documento="05.624.503/0001-51")
+        resposta = self.client.post(self.url, {"nome": "Outro", "tipo": "FORNECEDOR", "documento": "05624503000151",
+                                               "aceitar_existente": "qualquer"})
+        self.assertEqual(resposta.status_code, 400)
+        self.assertEqual(resposta.json()["existente"], {"id": fornecedor.pk, "nome": "Fornecedor"})
+
 
 class EanNoCadastroTests(TestCase):
     # Código de barras visível na lista e no detalhe do produto

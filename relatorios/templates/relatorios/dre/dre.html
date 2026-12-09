@@ -69,7 +69,10 @@
     <tr><th class="ps-3">CMV das vendas</th><td class="text-end">R$ {{ dre.cmv_vendas|floatformat:2 }}</td></tr>
     <tr><th class="ps-3">(-) Custo dos produtos devolvidos</th><td class="text-end">R$ {{ dre.cmv_devolucoes|floatformat:2 }}</td></tr>
     {% endif %}
-    {% if dre.custos_lancados %}
+    {% if dre.csp %}
+    <tr><th>(-) CSP dos serviços vendidos (custo padrão)</th><td class="text-end">R$ {{ dre.csp|floatformat:2 }}</td></tr>
+    <tr><th>(-) Custos dos serviços não apropriados (lançado − CSP)</th><td class="text-end">R$ {{ dre.custos_nao_apropriados|floatformat:2 }}</td></tr>
+    {% elif dre.custos_lancados %}
     <tr><th>(-) Custos lançados (CMV/CSP)</th><td class="text-end">R$ {{ dre.custos_lancados|floatformat:2 }}</td></tr>
     {% endif %}
 
@@ -137,7 +140,13 @@
 <div class="alert alert-info w-75 mx-auto">
     <strong>Custos lançados:</strong> o CMV das vendas de produtos já é calculado pelo estoque.
     Confira se os lançamentos nas categorias de custo (R$ {{ dre.custos_lancados|floatformat:2 }}) não repetem esse valor;
-    use essas categorias só para custos que o estoque não registra, como o custo dos serviços prestados.
+    use essas categorias só para custos que o estoque não registra, como a mão de obra dos técnicos, a depreciação das ferramentas e os insumos dos serviços.
+</div>
+{% endif %}
+{% if dre.csp %}
+<div class="alert alert-info w-75 mx-auto">
+    <strong>CSP:</strong> cada venda de serviço apropria o custo padrão (tempo × custo-hora + insumos). O total dos custos
+    continua sendo o lançado no mês; se "não apropriados" ficar alto, revise os tempos dos serviços ou o custo-hora.
 </div>
 {% endif %}
 

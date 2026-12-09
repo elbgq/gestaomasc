@@ -5,13 +5,56 @@
 
 {% block content %}
 <div class="container mt-4" style="max-width: 980px;">
-    <h1 class="h3 mb-2">Fechamento mensal</h1>
-    <p class="small text-body-secondary mb-3">
-        Com o mês fechado, nenhum lançamento novo nem estorno entra com data dele. Os lançamentos automáticos de
-        documentos com data em mês fechado vão para o primeiro dia aberto. Os meses fecham em ordem e reabrem do
-        último para trás.
-        {% if fechado_ate %}<br><strong>Contabilidade fechada até {{ fechado_ate|date:"d/m/Y" }}.</strong>{% endif %}
-    </p>
+    <h1 class="h3 mb-3">Fechamento mensal</h1>
+    {% if fechado_ate %}<p class="mb-2"><strong><i class="bi bi-lock"></i> Contabilidade fechada até {{ fechado_ate|date:"d/m/Y" }}.</strong></p>{% endif %}
+
+    <div class="card mb-3">
+        <div class="card-header py-2">
+            <a class="text-decoration-none d-flex justify-content-between align-items-center" data-bs-toggle="collapse"
+               href="#ajudaFechamento" role="button" aria-expanded="false" aria-controls="ajudaFechamento">
+                <span><i class="bi bi-info-circle"></i> Como funciona o fechamento mensal</span>
+                <i class="bi bi-chevron-down"></i>
+            </a>
+        </div>
+        <div class="collapse" id="ajudaFechamento">
+            <div class="card-body small">
+                <h2 class="h6">O que é</h2>
+                <p>Fechar um mês trava a contabilidade até o último dia dele. Depois de fechado, nenhum lançamento novo
+                    nem estorno entra com data desse mês, nem manual nem automático.</p>
+                <ul>
+                    <li>Os meses fecham <strong>em ordem</strong>, a partir do início da contabilidade (01/04/2026), e
+                        só depois que terminam.</li>
+                    <li>Para reabrir, a ordem é a inversa: <strong>do último mês fechado para trás</strong>.</li>
+                    <li>O <strong>motivo</strong> só é pedido ao reabrir. É opcional, mas fica gravado no registro do
+                        mês junto com quem reabriu e quando, como trilha de auditoria.</li>
+                    <li>Com o mês fechado, as correções automáticas (por exemplo, uma venda ou compra editada ou
+                        cancelada depois) são lançadas no <strong>primeiro dia aberto</strong>, sem mexer no mês fechado.</li>
+                </ul>
+
+                <h2 class="h6">E se eu não fechar?</h2>
+                <p>Nada quebra, mas os meses passados continuam alteráveis. Uma venda editada ou cancelada hoje, por
+                    exemplo, pode gerar um estorno com data antiga e mudar o Balanço e a DRE de um mês que já foi
+                    apresentado.</p>
+
+                <h2 class="h6">Passo a passo</h2>
+                <ol>
+                    <li>Confira o <a href="{% url 'contabil:balancete' %}">Balancete</a> e a
+                        <a href="{% url 'contabil:dre' %}">DRE</a> do mês (o botão <i class="bi bi-table"></i> da
+                        linha abre o balancete do mês).</li>
+                    <li>Resolva as <a href="{% url 'contabil:pendencias' %}">Pendências</a> de contabilização, se houver.</li>
+                    <li>Clique em <strong><i class="bi bi-lock"></i> Fechar</strong> na linha do mês, confira o resumo
+                        e confirme.</li>
+                </ol>
+                <p class="mb-1"><strong>Para corrigir um mês fechado:</strong></p>
+                <ol class="mb-0">
+                    <li>Reabra o mês informando o motivo (se houver meses fechados depois dele, reabra-os antes, do
+                        último para trás).</li>
+                    <li>Faça os ajustes.</li>
+                    <li>Feche o mês de novo (e os seguintes, em ordem).</li>
+                </ol>
+            </div>
+        </div>
+    </div>
     {% if pendencias %}<div class="alert alert-warning py-2">Há {{ pendencias }} pendência{{ pendencias|pluralize }} de contabilização. Confira em <a href="{% url 'contabil:pendencias' %}">Pendências</a> antes de fechar.</div>{% endif %}
 
     {% pode "contabil:periodo_fechar" as pode_fechar %}

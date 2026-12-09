@@ -1,0 +1,65 @@
+{# Itens da venda separados em Mercadorias e Serviços, com subtotal de cada grupo. #}
+{# Usado em venda_detalhe.html e venda_recibo.html; precisa de "grupos" (views_vendas.agrupar_itens_venda). #}
+{% if grupos.mercadorias %}
+<h5 class="mt-3 mb-2">Mercadorias</h5>
+<table class="table table-bordered table-sm">
+    <thead>
+        <tr>
+            <th>Item</th>
+            <th class="text-end">Qtd</th>
+            <th class="text-end">Preço unit.</th>
+            <th class="text-end">Total</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in grupos.mercadorias %}
+        <tr>
+            <td>{{ item.produto|default:"—" }}</td>
+            <td class="text-end">{{ item.quantidade }}</td>
+            <td class="text-end">R$ {{ item.preco_unitario|floatformat:2 }}</td>
+            <td class="text-end">R$ {{ item.total|floatformat:2 }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+    <tfoot>
+        <tr class="fw-semibold">
+            <td colspan="3" class="text-end">Subtotal mercadorias</td>
+            <td class="text-end">R$ {{ grupos.subtotal_mercadorias|floatformat:2 }}</td>
+        </tr>
+    </tfoot>
+</table>
+{% endif %}
+
+{% if grupos.servicos %}
+<h5 class="mt-3 mb-2">Serviços</h5>
+<table class="table table-bordered table-sm">
+    <thead>
+        <tr>
+            <th>Item</th>
+            <th class="text-end">Qtd</th>
+            <th class="text-end">Preço unit.</th>
+            <th class="text-end">Total</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in grupos.servicos %}
+        <tr>
+            <td>{% if item.servico %}{% if item.servico.codsv %}{{ item.servico.codsv }} - {% endif %}{{ item.servico.descricao }}{% else %}—{% endif %}</td>
+            <td class="text-end">{{ item.quantidade }}</td>
+            <td class="text-end">R$ {{ item.preco_unitario|floatformat:2 }}</td>
+            <td class="text-end">R$ {{ item.total|floatformat:2 }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+    <tfoot>
+        <tr class="fw-semibold">
+            <td colspan="3" class="text-end">Subtotal serviços</td>
+            <td class="text-end">R$ {{ grupos.subtotal_servicos|floatformat:2 }}</td>
+        </tr>
+    </tfoot>
+</table>
+{% endif %}
+
+{% if not grupos.mercadorias and not grupos.servicos %}
+<p class="text-muted">Nenhum item nesta venda.</p>
+{% endif %}

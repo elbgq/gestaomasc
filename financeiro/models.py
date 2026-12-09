@@ -58,6 +58,15 @@ class FinanceiroCategoria(models.Model):
         verbose_name="Conta contábil",
         help_text="Conta do plano de contas onde a contabilidade lança esta categoria",
     )
+    # Categorias que as vendas, compras e devoluções do Comercial preenchem sozinhas.
+    # Ficam fora dos formulários manuais do Financeiro (Novo lançamento, contas a pagar/receber),
+    # para ninguém lançar uma venda ou compra sem estoque, CMV e documento no Comercial.
+    uso_comercial = models.BooleanField(
+        default=False,
+        verbose_name="Uso exclusivo do Comercial",
+        help_text="Marcada: a categoria some do Novo lançamento e das contas manuais do Financeiro; "
+                  "continua nos títulos gerados pelo Comercial e nos relatórios.",
+    )
 
     class Meta:
         verbose_name = "Categoria Financeira"
@@ -65,6 +74,20 @@ class FinanceiroCategoria(models.Model):
 
     def __str__(self):
         return f"{self.nome} ({self.get_tipo_display()})"
+
+    # Categoria que o Comercial usa (Compras, Receita de Vendas, devoluções); criada já marcada.
+    @classmethod
+    def do_comercial(cls, nome, tipo):
+        categoria, _ = cls.objects.get_or_create(nome=nome, defaults={"tipo": tipo, "uso_comercial": True})
+        return categoria
+
+    # Categorias que podem ser escolhidas num lançamento manual; a atual (de um registro antigo) continua na lista.
+    @classmethod
+    def para_lancamento_manual(cls, atual=None):
+        filtro = models.Q(uso_comercial=False)
+        if atual:
+            filtro |= models.Q(pk=atual)
+        return cls.objects.filter(filtro)
 
 #====================================
 # Models de FinanceiroLancamento

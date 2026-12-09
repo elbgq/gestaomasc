@@ -8,10 +8,7 @@ from django.utils import timezone
 
 def registrar_compra(compra):
 
-    categoria_compras, _ = FinanceiroCategoria.objects.get_or_create(
-        nome="Compras",
-        defaults={"tipo": "D"}
-    )
+    categoria_compras = FinanceiroCategoria.do_comercial("Compras", "D")
 
     # 2. Processar itens
     for item in compra.itens.all():

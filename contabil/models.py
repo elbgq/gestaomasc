@@ -268,6 +268,8 @@ class RegraContabil(models.Model):
         ("DESCONTO_VENDA", "Desconto dado no total da venda", "4.2.01.002"),
         ("ACRESCIMO_VENDA", "Acréscimo cobrado no total da venda", "4.1.01.001"),
         ("CMV", "Custo das mercadorias vendidas (CMV)", "5.1.01.001"),
+        ("CSP", "Custo dos serviços prestados (CSP)", "5.1.01.002"),
+        ("CSP_APROPRIADO", "Contrapartida do CSP: custos apropriados aos serviços", "5.1.02.900"),
         ("ESTOQUE", "Estoque de mercadorias", "1.1.03.001"),
         ("FORNECEDORES", "Fornecedores a pagar", "2.1.01.001"),
         ("ICMS_RECUPERAR", "ICMS a recuperar (crédito na compra)", "1.1.04.001"),
@@ -289,7 +291,7 @@ class RegraContabil(models.Model):
     # Agrupamento só para a tela de regras
     GRUPOS = (
         ("Compras e vendas", ("CLIENTES", "RECEITA_MERCADORIAS", "RECEITA_SERVICOS", "DESCONTO_VENDA",
-                              "ACRESCIMO_VENDA", "CMV", "ESTOQUE", "FORNECEDORES", "ICMS_RECUPERAR",
+                              "ACRESCIMO_VENDA", "CMV", "CSP", "CSP_APROPRIADO", "ESTOQUE", "FORNECEDORES", "ICMS_RECUPERAR",
                               "PIS_COFINS_RECUPERAR", "IPI_RECUPERAR")),
         ("Financeiro", ("CONTAS_PAGAR", "CONTAS_RECEBER", "CAIXA", "AJUSTE_CAIXA", "JUROS_PAGOS",
                         "JUROS_RECEBIDOS", "DESCONTOS_OBTIDOS", "DESCONTOS_CONCEDIDOS")),

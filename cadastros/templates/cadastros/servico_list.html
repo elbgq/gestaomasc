@@ -11,6 +11,7 @@
             <i class="bi bi-plus-circle"></i> Novo Serviço
         </a>{% endif %}
         {% pode "cadastros:reajuste_servicos" as pode_reajuste %}{% if pode_reajuste %}<a href="{% url 'cadastros:reajuste_servicos' %}" class="btn btn-outline-primary">Reajuste pela tabela (PDF)</a>{% endif %}
+        {% pode "cadastros:custo_servicos" as pode_custo %}{% if pode_custo %}<a href="{% url 'cadastros:tempos_servicos' %}" class="btn btn-outline-primary">Tempos e insumos (CSP)</a>{% endif %}
         {% pode "cadastros:importar_servicos" as pode_importar_servicos %}{% if pode_importar_servicos %}<a href="{% url 'cadastros:importar_servicos' %}" class="btn btn-secondary">Importar Serviços (CSV)</a>{% endif %}
     </div>
 
@@ -42,6 +43,7 @@
                     <th>Categoria</th>
                     <th>Unidade</th>
                     <th>Preço</th>
+                    {% if ver_custos %}<th class="text-end">Tempo (h)</th><th class="text-end">CSP</th><th class="text-end">Lucro bruto</th>{% endif %}
                 <th class="text-center col-acoes">Ações</th>
                 </tr>
             </thead>
@@ -53,6 +55,11 @@
                     <td>{{ s.categoria|default:"—" }}</td>
                     <td>{{ s.unidade }}</td>
                     <td>R$ {{ s.preco_servico }}</td>
+                    {% if ver_custos %}
+                    <td class="text-end">{% if s.tempo_padrao is not None %}{{ s.tempo_padrao }}{% else %}<span class="text-warning" title="Sem tempo padrão">—</span>{% endif %}</td>
+                    <td class="text-end">R$ {{ s.csp.total|floatformat:2 }}</td>
+                    <td class="text-end">R$ {{ s.margem|floatformat:2 }}</td>
+                    {% endif %}
                    
                     <td class="text-center align-middle">
                         <div class="d-flex justify-content-center gap-1">
@@ -64,7 +71,7 @@
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="6" class="text-center text-muted">Nenhum serviço encontrado.</td>
+                    <td colspan="{% if ver_custos %}9{% else %}6{% endif %}" class="text-center text-muted">Nenhum serviço encontrado.</td>
                 </tr>
                 {% endfor %}
             </tbody>

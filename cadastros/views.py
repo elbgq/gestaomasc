@@ -3,8 +3,9 @@ from django.views.generic import ListView, DetailView
 from django.shortcuts import render, get_object_or_404, redirect
 from django.core.paginator import Paginator
 from django.http import JsonResponse
-from .models import Produto, Servico, Contato, ConfiguracaoPreco, CategoriaServico
-from .forms import ProdutoForm, ServicoForm, ContatoForm, ContatoUnificarForm, ConfiguracaoPrecoForm, ClienteRapidoForm
+from .models import Produto, Servico, Contato, ConfiguracaoPreco, CategoriaServico, CustoHoraServico
+from .forms import ProdutoForm, ServicoForm, ContatoForm, ContatoUnificarForm, ConfiguracaoPrecoForm, ClienteRapidoForm, CustoHoraServicoForm
+from .custos_servico import calcular_csp, sugerir_tempo
 from .services import unificar_contatos, vinculos_do_contato
 from .precos import atualizar_preco_venda, recalcular_precos_automaticos, produtos_sinalizados
 from .tabela_servicos import ler_tabela_pdf, montar_previa, aplicar_previa, TabelaInvalida
@@ -215,14 +216,26 @@ def servico_list(request):
         qs = qs.filter(categoria_id=categoria)
     paginator = Paginator(qs.order_by("codsv"), 20)
     page = request.GET.get("page")
-    ctx = {"page_obj": paginator.get_page(page), "q": q, "categoria": categoria,
-           "categorias": CategoriaServico.objects.all()}
+    page_obj = paginator.get_page(page)
+    # CSP padrão de cada serviço da página, com o custo-hora vigente (só para quem vê custos)
+    ver_custos = request.user.has_perm("comercial.ver_custos")
+    if ver_custos:
+        custo_hora = CustoHoraServico.vigente()
+        for s in page_obj:
+            s.csp = calcular_csp(s, custo_hora=custo_hora)
+            s.margem = s.preco_servico - s.csp.total
+    ctx = {"page_obj": page_obj, "q": q, "categoria": categoria,
+           "categorias": CategoriaServico.objects.all(), "ver_custos": ver_custos}
     return render(request, "cadastros/servico_list.html", ctx)
 
 def servico_detail(request, pk):
     obj = get_object_or_404(Servico.objects.select_related("categoria"), pk=pk)
     reajustes = obj.reajustes.select_related("usuario")[:10]
-    return render(request, "cadastros/servico_detail.html", {"obj": obj, "reajustes": reajustes})
+    ctx = {"obj": obj, "reajustes": reajustes}
+    if request.user.has_perm("comercial.ver_custos"):
+        ctx["csp"] = calcular_csp(obj)
+        ctx["margem"] = obj.preco_servico - ctx["csp"].total
+    return render(request, "cadastros/servico_detail.html", ctx)
 
 def servico_create(request):
     if request.method == "POST":
@@ -378,9 +391,11 @@ def contato_create_ajax(request):
     form = ClienteRapidoForm(request.POST)
     if not form.is_valid():
         resposta = {"erros": {campo: [str(m) for m in msgs] for campo, msgs in form.errors.items()}}
-        # CPF/CNPJ já cadastrado como cliente: a tela oferece usar o cadastro que existe
+        # CPF/CNPJ já cadastrado: a tela oferece usar o cadastro que existe.
+        # Na venda só serve um cliente; no lançamento financeiro (aceitar_existente=qualquer) serve qualquer tipo.
         existente = getattr(form, "existente", None)
-        if existente and existente.tipo == "CLIENTE":
+        qualquer_tipo = request.POST.get("aceitar_existente") == "qualquer"
+        if existente and (qualquer_tipo or existente.tipo == "CLIENTE"):
             resposta["existente"] = {"id": existente.pk, "nome": existente.nome}
         return JsonResponse(resposta, status=400)
 
@@ -564,3 +579,96 @@ def importar_servicos(request):
         return redirect("cadastros:servico_list")
     return render(request, "cadastros/importar_servicos.html")
 
+
+
+#=====================
+# CSP: custo-hora mensal e tempos padrão dos serviços
+
+def custo_servicos(request):
+    registro = None
+    if request.GET.get("id"):
+        registro = get_object_or_404(CustoHoraServico, pk=request.GET["id"])
+    if request.method == "POST":
+        if request.POST.get("id"):
+            registro = get_object_or_404(CustoHoraServico, pk=request.POST["id"])
+        form = CustoHoraServicoForm(request.POST, instance=registro)
+        if form.is_valid():
+            obj = form.save()
+            messages.success(request, f"Custo-hora de {obj} gravado: MOD R$ {obj.custo_hora_mod:.2f}/h, "
+                                      f"ferramentas R$ {obj.custo_hora_ferramentas:.2f}/h. Vale para as vendas "
+                                      "finalizadas a partir deste mês.")
+            return redirect("cadastros:custo_servicos")
+    else:
+        inicial = {} if registro else {"competencia": date.today().replace(day=1)}
+        form = CustoHoraServicoForm(instance=registro, initial=inicial)
+    sem_tempo = Servico.objects.filter(tempo_padrao__isnull=True).count()
+    return render(request, "cadastros/custo_servicos.html", {
+        "form": form, "registro": registro, "registros": CustoHoraServico.objects.all(),
+        "vigente": CustoHoraServico.vigente(), "sem_tempo": sem_tempo, "total_servicos": Servico.objects.count(),
+    })
+
+
+def _decimal_ou_none(texto):
+    texto = (texto or "").strip().replace("R$", "").strip()
+    if "," in texto:
+        texto = texto.replace(".", "").replace(",", ".")
+    if texto == "":
+        return None
+    try:
+        valor = Decimal(texto)
+    except Exception:
+        raise ValueError(texto)
+    if valor < 0:
+        raise ValueError(texto)
+    return valor
+
+
+def tempos_servicos(request):
+    categoria = request.GET.get("categoria") or request.POST.get("categoria") or ""
+    so_sem_tempo = (request.GET.get("sem_tempo") or request.POST.get("sem_tempo")) == "1"
+    valor_hora = None
+    try:
+        valor_hora = _decimal_ou_none(request.GET.get("valor_hora"))
+    except ValueError:
+        messages.error(request, "Valor-hora de referência inválido.")
+
+    qs = Servico.objects.select_related("categoria").order_by("categoria__ordem", "codsv")
+    if categoria:
+        qs = qs.filter(categoria_id=categoria)
+    if so_sem_tempo:
+        qs = qs.filter(tempo_padrao__isnull=True)
+
+    if request.method == "POST":
+        alterados, erros = 0, []
+        for servico in Servico.objects.filter(pk__in=request.POST.getlist("servico")):
+            try:
+                tempo = _decimal_ou_none(request.POST.get(f"tempo_{servico.pk}"))
+                insumos = _decimal_ou_none(request.POST.get(f"insumos_{servico.pk}")) or Decimal("0")
+            except ValueError as e:
+                erros.append(f"{servico.codsv or servico.descricao}: valor inválido ({e})")
+                continue
+            if tempo != servico.tempo_padrao or insumos != servico.insumos_padrao:
+                servico.tempo_padrao = tempo
+                servico.insumos_padrao = insumos
+                servico.save(update_fields=["tempo_padrao", "insumos_padrao"])
+                alterados += 1
+        for erro in erros:
+            messages.error(request, erro)
+        messages.success(request, f"{alterados} serviço(s) atualizado(s).")
+        destino = f"{request.path}?categoria={categoria}" + ("&sem_tempo=1" if so_sem_tempo else "")
+        return redirect(destino)
+
+    custo_hora = CustoHoraServico.vigente()
+    linhas = []
+    for s in qs:
+        csp = calcular_csp(s, custo_hora=custo_hora)
+        linhas.append({
+            "servico": s,
+            "sugestao": sugerir_tempo(s.preco_servico, valor_hora) if valor_hora else None,
+            "csp": csp,
+            "margem": s.preco_servico - csp.total,
+        })
+    return render(request, "cadastros/tempos_servicos.html", {
+        "linhas": linhas, "categorias": CategoriaServico.objects.all(), "categoria": categoria,
+        "so_sem_tempo": so_sem_tempo, "valor_hora": request.GET.get("valor_hora", ""), "custo_hora": custo_hora,
+    })

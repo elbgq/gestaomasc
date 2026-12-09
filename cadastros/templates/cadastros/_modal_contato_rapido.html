@@ -1,0 +1,146 @@
+{% comment %}
+   Cadastro rápido de contato em um modal, sem sair da tela.
+   Uso: {% include "cadastros/_modal_contato_rapido.html" with campo="id_contato" %}
+   - campo: id do <select> de contato que recebe o contato novo (funciona com ou sem Select2).
+   O botão "➕ Novo contato" é colocado ao lado do rótulo do campo.
+   Só aparece para quem pode cadastrar contatos. Fica fora do <form> da tela (um form não pode ficar dentro de outro).
+{% endcomment %}
+{% load permissoes %}
+{% pode "cadastros:contato_create_ajax" as pode_contato_rapido %}
+{% if pode_contato_rapido %}
+<div class="modal fade" id="modalNovoContato" tabindex="-1" aria-labelledby="modalNovoContatoTitulo" aria-hidden="true">
+    <div class="modal-dialog">
+        <form class="modal-content" id="form-novo-contato" method="post" novalidate
+              action="{% url 'cadastros:contato_create_ajax' %}">
+            {% csrf_token %}
+            <input type="hidden" name="aceitar_existente" value="qualquer">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalNovoContatoTitulo">Novo contato</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger d-none" id="novo-contato-erro"></div>
+                <div class="mb-3">
+                    <label for="novo-contato-nome" class="form-label">Nome *</label>
+                    <input type="text" name="nome" id="novo-contato-nome" class="form-control" maxlength="255" required>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label for="novo-contato-tipo" class="form-label">Tipo *</label>
+                        <select name="tipo" id="novo-contato-tipo" class="form-select">
+                            <option value="FORNECEDOR" selected>Fornecedor</option>
+                            <option value="BENEFICIARIO">Beneficiário</option>
+                            <option value="CLIENTE">Cliente</option>
+                            <option value="OUTRO">Outro</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="novo-contato-documento" class="form-label">CPF/CNPJ</label>
+                        <input type="text" name="documento" id="novo-contato-documento" class="form-control" maxlength="30">
+                    </div>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="novo-contato-telefone" class="form-label">Telefone</label>
+                        <input type="text" name="telefone" id="novo-contato-telefone" class="form-control" maxlength="30">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="novo-contato-email" class="form-label">E-mail</label>
+                        <input type="email" name="email" id="novo-contato-email" class="form-control">
+                    </div>
+                </div>
+                <p class="form-text mb-0 mt-3">A categoria padrão e os demais dados podem ser completados depois em Cadastros → Contatos.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary">💾 Salvar contato</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const modal = document.getElementById("modalNovoContato");
+    const campo = document.getElementById("{{ campo|default:'id_contato' }}");
+    if (!modal || !campo || !window.bootstrap) return;
+
+    // Botão ao lado do rótulo do campo
+    const rotulo = document.querySelector(`label[for="${campo.id}"]`) || campo.closest(".mb-3")?.querySelector("label");
+    const botaoNovo = document.createElement("button");
+    botaoNovo.type = "button";
+    botaoNovo.className = "btn btn-sm btn-outline-primary ms-2 py-0";
+    botaoNovo.title = "Cadastrar novo contato sem sair desta tela";
+    botaoNovo.textContent = "➕ Novo contato";
+    botaoNovo.addEventListener("click", () => bootstrap.Modal.getOrCreateInstance(modal).show());
+    if (rotulo) rotulo.after(botaoNovo); else campo.before(botaoNovo);
+
+    const form = document.getElementById("form-novo-contato");
+    const erro = document.getElementById("novo-contato-erro");
+    const rotulos = { nome: "Nome", tipo: "Tipo", documento: "CPF/CNPJ", telefone: "Telefone", email: "E-mail" };
+
+    function selecionar(id, nome) {
+        if (!campo.querySelector(`option[value="${id}"]`)) campo.add(new Option(nome, id));
+        campo.value = String(id);
+        // Select2 e a sugestão de categoria escutam o "change" pelo jQuery
+        if (window.jQuery) jQuery(campo).trigger("change"); else campo.dispatchEvent(new Event("change"));
+        bootstrap.Modal.getOrCreateInstance(modal).hide();
+    }
+
+    function mostrarErro(mensagens, existente) {
+        erro.replaceChildren();
+        mensagens.forEach(m => {
+            const linha = document.createElement("div");
+            linha.textContent = m;
+            erro.appendChild(linha);
+        });
+        // CPF/CNPJ já cadastrado: oferece usar esse contato
+        if (existente) {
+            const usar = document.createElement("button");
+            usar.type = "button";
+            usar.className = "btn btn-sm btn-outline-dark mt-2";
+            usar.textContent = "Usar o contato " + existente.nome;
+            usar.addEventListener("click", () => selecionar(existente.id, existente.nome));
+            erro.appendChild(usar);
+        }
+        erro.classList.remove("d-none");
+    }
+
+    modal.addEventListener("shown.bs.modal", () => form.elements.nome.focus());
+    modal.addEventListener("hidden.bs.modal", () => {
+        form.reset();
+        erro.classList.add("d-none");
+    });
+
+    form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        if (!form.elements.nome.value.trim()) {
+            mostrarErro(["Informe o nome do contato."]);
+            return;
+        }
+        const botao = form.querySelector("[type=submit]");
+        botao.disabled = true;
+        try {
+            const resposta = await fetch(form.action, { method: "POST", body: new FormData(form) });
+            const dados = await resposta.json().catch(() => ({}));
+            if (resposta.ok) {
+                selecionar(dados.id, dados.nome);
+                return;
+            }
+            const mensagens = Object.entries(dados.erros || {}).flatMap(([nomeCampo, lista]) =>
+                lista.map(m => rotulos[nomeCampo] ? `${rotulos[nomeCampo]}: ${m}` : m));
+            if (!mensagens.length) {
+                mensagens.push(resposta.status === 403
+                    ? "Você não tem permissão para cadastrar contatos."
+                    : "Não foi possível salvar o contato.");
+            }
+            mostrarErro(mensagens, dados.existente);
+        } catch (falha) {
+            mostrarErro(["Não foi possível salvar o contato. Verifique a conexão."]);
+        } finally {
+            botao.disabled = false;
+        }
+    });
+});
+</script>
+{% endif %}

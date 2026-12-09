@@ -48,6 +48,10 @@ urlpatterns = [
     # Reajuste anual pela tabela de preços médios (PDF)
     path("servicos/reajuste/", views.reajuste_servicos, name="reajuste_servicos"),
 
+    # CSP: custo-hora mensal e tempos padrão
+    path("servicos/custo-hora/", views.custo_servicos, name="custo_servicos"),
+    path("servicos/tempos/", views.tempos_servicos, name="tempos_servicos"),
+
     # Importar Serviços via CSV
     path('servicos/importar/', importar_servicos, name='importar_servicos'),
     

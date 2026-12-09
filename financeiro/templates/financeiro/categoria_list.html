@@ -31,7 +31,7 @@
             <tbody>
                 {% for c in categorias %}
                 <tr>
-                    <td>{{ c.nome }}</td>
+                    <td>{{ c.nome }}{% if c.uso_comercial %} <span class="badge text-bg-info" title="Preenchida pelas vendas e compras; não aparece no Novo lançamento do Financeiro">Comercial</span>{% endif %}</td>
                     <td>{{ c.get_tipo_display }}</td>
                     <td>{{ c.get_grupo_dre_display }}</td>
                     <td>{% if c.conta_contabil %}{{ c.conta_contabil }}{% if not c.conta_contabil.ativa %} <span class="badge text-bg-secondary">inativa</span>{% endif %}{% else %}<span class="text-warning-emphasis small">sem conta</span>{% endif %}</td>

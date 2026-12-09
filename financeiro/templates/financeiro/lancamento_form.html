@@ -13,6 +13,12 @@
     {% endif %}
 </h2>
 
+<div class="alert alert-info py-2" role="note">
+    <i class="bi bi-info-circle-fill"></i>
+    Use para <strong>despesas e receitas avulsas</strong> (aluguel, energia, salários, impostos, tarifas, bens de uso próprio...).
+    Vendas, compras de mercadorias para revenda e devoluções são feitas no <strong>Comercial</strong> e já entram aqui sozinhas.
+</div>
+
 {% if form.errors %}
 <div class="alert alert-danger">
     <strong>Corrija os erros abaixo:</strong>
@@ -57,7 +63,7 @@
 
         <!-- Contato -->
         <div class="mb-3">
-            <label class="form-label">Contato</label>
+            <label class="form-label" for="id_contato">Contato</label>
             {{ form.contato|add_class:"form-select select2" }}
         </div>
         <!-- Categoria -->
@@ -81,6 +87,8 @@
 
     </div>
 </form>
+
+{% include "cadastros/_modal_contato_rapido.html" with campo="id_contato" %}
 
 {% endblock %}
  

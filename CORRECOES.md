@@ -10,6 +10,30 @@ Depois de copiar os arquivos, rode `python manage.py migrate` (há uma migraçã
 
 ---
 
+## CMV também é exclusivo do Comercial (07/12/2026)
+
+**Rode `python manage.py migrate`** (migração nova: `financeiro/0028_cmv_uso_comercial`).
+
+| O que mudou | Onde |
+|---|---|
+| A categoria CMV passa a ser "Uso exclusivo do Comercial" e some do Novo lançamento e das contas manuais. O CMV já é calculado em cada venda (custo médio) e o DRE e a contabilidade já o contam; um CMV lançado à mão no Financeiro entraria duas vezes. O CSP continua disponível, porque o custo dos serviços não é calculado pelo sistema | `financeiro/migrations/0028_cmv_uso_comercial.py` |
+| 1 teste novo (350 no total, todos passando) | `financeiro/tests.py` |
+
+---
+
+## Categorias do Comercial fora do Novo lançamento do Financeiro (06/12/2026)
+
+**Rode `python manage.py migrate`** (migração nova: `financeiro/0027_categoria_uso_comercial`).
+
+| O que mudou | Onde |
+|---|---|
+| Nova marcação na categoria financeira: "Uso exclusivo do Comercial". A migração marca as categorias que o Comercial usa: Compras, Receita de Vendas, Vendas de Produtos e Venda de servicos (pelo nome, sem acento, e por já aparecerem em títulos de venda, compra ou devolução). Devoluções de vendas/compras já nascem marcadas quando o sistema as cria | `financeiro/models.py` (`uso_comercial`, `do_comercial`, `para_lancamento_manual`), `financeiro/migrations/0027_categoria_uso_comercial.py`, `comercial/services.py`, `comercial/models.py`, `comercial/views/views_vendas.py`, `comercial/services/devolucoes.py` |
+| As categorias marcadas não aparecem no Novo lançamento, nas contas a pagar/receber manuais, na categoria padrão do contato, no Alterar Categoria de títulos manuais e na sugestão de categoria. Ao editar um registro antigo que já usa uma delas, a categoria atual continua na lista. Títulos gerados por vendas/compras, relatórios, DRE e contabilidade não mudam | `financeiro/forms.py` (`CategoriaManualMixin`), `financeiro/services.py` (`categoria_sugerida`), `financeiro/views_titulos.py`, `cadastros/forms.py` |
+| A marcação aparece no formulário da categoria (dá para desmarcar ou marcar outra) e como selo "Comercial" na lista de categorias | `financeiro/views_categoria.py`, `financeiro/templates/financeiro/categoria_list.html` |
+| 7 testes novos (349 no total, todos passando) | `financeiro/tests.py` (`CategoriaUsoComercialTests`) |
+
+---
+
 ## Contabilidade só para o Administrador (05/12/2026)
 
 **Rode `python manage.py migrate`** (migração nova: `core/0009_contabil_so_administrador`).

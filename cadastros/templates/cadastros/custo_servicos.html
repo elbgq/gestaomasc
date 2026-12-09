@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load widget_tweaks %}
+
+{% block title %}Custo dos serviços{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="h3">Custo dos serviços (CSP)</h1>
+        <a href="{% url 'cadastros:tempos_servicos' %}" class="btn btn-outline-primary">Tempos e insumos dos serviços</a>
+    </div>
+
+    <div class="alert alert-info">
+        CSP de cada serviço vendido = quantidade × [tempo padrão × (custo-hora da mão de obra + custo-hora das ferramentas) + insumos padrão].
+        O custo-hora informado vale do mês dele até o próximo registro. A venda grava o cálculo na finalização.
+        {% if sem_tempo %}<br><strong>{{ sem_tempo }} de {{ total_servicos }} serviços ainda estão sem tempo padrão</strong>: o CSP deles fica só com os insumos.{% endif %}
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card shadow-sm p-3">
+                <h5>{% if registro %}Editar {{ registro }}{% else %}Novo mês{% endif %}</h5>
+                <form method="post">
+                    {% csrf_token %}
+                    {% if registro %}<input type="hidden" name="id" value="{{ registro.pk }}">{% endif %}
+                    {% for campo in form %}
+                    <div class="mb-2">
+                        <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                        {{ campo|add_class:"form-control" }}
+                        {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
+                        {% for e in campo.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                    </div>
+                    {% endfor %}
+                    <div class="d-flex gap-2 mt-3">
+                        <button class="btn btn-primary" type="submit">Gravar</button>
+                        {% if registro %}<a class="btn btn-secondary" href="{% url 'cadastros:custo_servicos' %}">Cancelar</a>{% endif %}
+                    </div>
+                </form>
+                <details class="mt-3 small">
+                    <summary>Como chegar nesses valores</summary>
+                    <ul class="mt-2 mb-0">
+                        <li><strong>Mão de obra:</strong> salário + FGTS + provisões de 13º e férias com 1/3 + benefícios dos técnicos (e a CPP, se a empresa estiver no Anexo IV). Se o sócio executa, use o pró-labore e o INSS dele.</li>
+                        <li><strong>Horas produtivas:</strong> horas realmente gastas em serviços no mês, sem deslocamento, espera e tarefas administrativas. Sem apontamento, use cerca de 70% das horas contratadas.</li>
+                        <li><strong>Ferramentas:</strong> soma de (valor ÷ meses de vida útil) das ferramentas e equipamentos, mais a manutenção do mês.</li>
+                    </ul>
+                </details>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="table-responsive">
+                <table class="table table-striped align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Mês</th>
+                            <th class="text-end">MOD no mês</th>
+                            <th class="text-end">Horas</th>
+                            <th class="text-end">Ferramentas</th>
+                            <th class="text-end">Hora MOD</th>
+                            <th class="text-end">Hora ferr.</th>
+                            <th class="text-center col-acoes">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in registros %}
+                        <tr{% if r == vigente %} class="table-success"{% endif %}>
+                            <td>{{ r }}{% if r == vigente %} <span class="badge bg-success">vigente</span>{% endif %}</td>
+                            <td class="text-end">R$ {{ r.custo_mod_mensal|floatformat:"2g" }}</td>
+                            <td class="text-end">{{ r.horas_produtivas|floatformat:"-2" }}</td>
+                            <td class="text-end">R$ {{ r.custo_ferramentas_mensal|floatformat:"2g" }}</td>
+                            <td class="text-end">R$ {{ r.custo_hora_mod|floatformat:2 }}</td>
+                            <td class="text-end">R$ {{ r.custo_hora_ferramentas|floatformat:2 }}</td>
+                            <td class="text-center">
+                                <a href="?id={{ r.pk }}" class="btn btn-sm btn-warning btn-acao" title="Editar" aria-label="Editar"><i class="bi bi-pencil-square" aria-hidden="true"></i><span class="visually-hidden">Editar</span></a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="7" class="text-center text-muted">Nenhum custo-hora informado ainda.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="small text-muted">Mudou o custo-hora de um mês com vendas já finalizadas? O comando
+                <code>python manage.py recalcular_csp --desde AAAA-MM-DD --aplicar</code> refaz o CSP e o lançamento contábil delas.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

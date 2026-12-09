@@ -1,3 +1,4 @@
+import io
 from datetime import date
 from decimal import Decimal
 
@@ -66,6 +67,19 @@ class TituloTests(TestCase):
 class TelasFinanceiroTests(TestCase):
     setUp = TituloTests.setUp
     titulo_pagar = TituloTests.titulo_pagar
+
+    def test_lancamentos_orientam_o_que_lancar(self):
+        html = self.client.get(reverse("financeiro:lancamento_list")).content.decode()
+        self.assertIn("Lance aqui só o que não vem do Comercial", html)
+        self.assertIn("Compras de mercadorias para revenda:</strong> Comercial → Compras", html)
+        html = self.client.get(reverse("financeiro:lancamento_create")).content.decode()
+        self.assertIn("despesas e receitas avulsas", html)
+
+    def test_novo_lancamento_tem_modal_de_novo_contato(self):
+        html = self.client.get(reverse("financeiro:lancamento_create")).content.decode()
+        self.assertIn('id="modalNovoContato"', html)
+        self.assertIn(reverse("cadastros:contato_create_ajax"), html)
+        self.assertIn('name="aceitar_existente" value="qualquer"', html)
 
     def test_painel_financeiro_abre(self):
         FinanceiroReceber.objects.create(
@@ -261,10 +275,10 @@ class FluxoFinanceiroTests(TestCase):
         titulo.save()
         mov = CaixaMovimento.objects.create(caixa=self.caixa, data=date.today(), descricao="x", valor=titulo.valor,
                                             tipo="S", origem="PAGAMENTO", referencia_id=titulo.id, referencia_tipo="D")
-        call_command("vincular_quitacoes", stdout=open("/dev/null", "w"))
+        call_command("vincular_quitacoes", stdout=io.StringIO())
         titulo.refresh_from_db()
         self.assertIsNone(titulo.caixa_movimento)
-        call_command("vincular_quitacoes", "--aplicar", stdout=open("/dev/null", "w"))
+        call_command("vincular_quitacoes", "--aplicar", stdout=io.StringIO())
         titulo.refresh_from_db()
         self.assertEqual(titulo.caixa_movimento, mov)
 
@@ -527,3 +541,80 @@ class QuitacaoEmAtrasoTests(TestCase):
         resp = self.client.get(reverse("financeiro:pagar_titulo", args=[titulo.id]))
         self.assertContains(resp, "Título vencido")
         self.assertContains(resp, 'name="confirmar_atraso"')
+
+
+# Categorias de uso exclusivo do Comercial ficam fora dos formulários manuais do Financeiro
+class CategoriaUsoComercialTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_superuser("teste", password="teste")
+        self.client.force_login(user)
+        self.contato = Contato.objects.create(nome="Fornecedor", tipo="FORNECEDOR")
+        self.livre = FinanceiroCategoria.objects.create(nome="Energia", tipo="D")
+        self.compras = FinanceiroCategoria.objects.create(nome="Compras", tipo="D", uso_comercial=True)
+        self.vendas = FinanceiroCategoria.objects.create(nome="Receita de Vendas", tipo="R", uso_comercial=True)
+
+    def opcoes(self, form):
+        return set(form.fields["categoria"].queryset)
+
+    def test_novo_lancamento_esconde_categorias_do_comercial(self):
+        resp = self.client.get(reverse("financeiro:lancamento_create"))
+        self.assertEqual(resp.status_code, 200)
+        opcoes = self.opcoes(resp.context["form"])
+        self.assertIn(self.livre, opcoes)
+        self.assertNotIn(self.compras, opcoes)
+        self.assertNotIn(self.vendas, opcoes)
+
+    def test_post_com_categoria_do_comercial_e_recusado(self):
+        from financeiro.models import FinanceiroLancamento
+        resp = self.client.post(reverse("financeiro:lancamento_create"), {
+            "data": date.today().strftime("%d/%m/%Y"), "contato": self.contato.id, "descricao": "Teste",
+            "valor": "10.00", "categoria": self.vendas.id,
+        })
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("categoria", resp.context["form"].errors)
+        self.assertFalse(FinanceiroLancamento.objects.exists())
+
+    def test_contas_manuais_escondem_categorias_do_comercial(self):
+        from financeiro.forms import FinanceiroPagarForm, FinanceiroReceberForm
+        self.assertNotIn(self.compras, self.opcoes(FinanceiroPagarForm()))
+        self.assertNotIn(self.vendas, self.opcoes(FinanceiroReceberForm()))
+        self.assertIn(self.livre, self.opcoes(FinanceiroPagarForm()))
+
+    def test_editar_registro_antigo_mantem_a_categoria_atual(self):
+        from financeiro.forms import LancamentoForm
+        from financeiro.models import FinanceiroLancamento
+        lanc = FinanceiroLancamento(data=date.today(), categoria=self.compras, descricao="Antigo",
+                                    valor=Decimal("5.00"), contato=self.contato)
+        lanc.save()
+        opcoes = self.opcoes(LancamentoForm(instance=lanc))
+        self.assertIn(self.compras, opcoes)
+        self.assertNotIn(self.vendas, opcoes)
+
+    def test_sugestao_ignora_categoria_do_comercial(self):
+        from financeiro.services import categoria_sugerida
+        self.contato.categoria_padrao = self.compras
+        self.contato.save()
+        self.assertEqual(categoria_sugerida(self.contato, "D"), (None, None))
+
+    def test_do_comercial_cria_marcada(self):
+        nova = FinanceiroCategoria.do_comercial("Devoluções de vendas", "D")
+        self.assertTrue(nova.uso_comercial)
+        self.assertEqual(FinanceiroCategoria.do_comercial("Compras", "D"), self.compras)
+
+    def test_lista_e_formulario_de_categoria_mostram_a_marcacao(self):
+        resp = self.client.get(reverse("financeiro:categoria_list"))
+        self.assertContains(resp, "Comercial")
+        resp = self.client.get(reverse("financeiro:categoria_update", args=[self.compras.id]))
+        self.assertIn("uso_comercial", resp.context["form"].fields)
+
+    def test_migracao_marca_cmv_e_deixa_csp_livre(self):
+        import importlib
+        from django.apps import apps as django_apps
+        migracao = importlib.import_module("financeiro.migrations.0028_cmv_uso_comercial")
+        cmv = FinanceiroCategoria.objects.create(nome="CMV", tipo="D", grupo_dre="CUSTOS")
+        csp = FinanceiroCategoria.objects.create(nome="CSP", tipo="D", grupo_dre="CUSTOS")
+        migracao.marcar_cmv(django_apps, None)
+        cmv.refresh_from_db()
+        csp.refresh_from_db()
+        self.assertTrue(cmv.uso_comercial)
+        self.assertFalse(csp.uso_comercial)

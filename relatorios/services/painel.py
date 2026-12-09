@@ -12,7 +12,7 @@ from django.db.models.functions import Coalesce, TruncDate, TruncMonth
 
 from cadastros.models import Contato, Produto
 from cadastros.precos import produtos_sinalizados
-from comercial.models import (CMVItem, Compra, CompraItem, Devolucao, DevolucaoItem, Estoque, MetaFaturamento, MovimentacaoEstoque,
+from comercial.models import (CMVItem, CSPItem, Compra, CompraItem, Devolucao, DevolucaoItem, Estoque, MetaFaturamento, MovimentacaoEstoque,
                                PosVenda, Venda, VendaItem)
 from financeiro.models import CaixaMovimento, Caixa, FinanceiroPagar, FinanceiroReceber
 from relatorios.services.dre_service import dre_por_periodo
@@ -191,8 +191,11 @@ def bloco_vendas(per, ver_custos):
         # Mesmo CMV da DRE (itens de CMV das vendas finalizadas do período, menos o custo devolvido)
         cmv = (CMVItem.objects.filter(venda__in=vendas).aggregate(t=Sum("total_cmv"))["t"] or ZERO) - (dev["custo"] or ZERO)
         dados["cmv"] = cmv
-        dados["margem"] = liquido - cmv
-        dados["margem_pct"] = ((liquido - cmv) / liquido * 100).quantize(Decimal("0.1")) if liquido else None
+        # CSP padrão dos serviços vendidos (comercial/csp.py): a margem passa a descontar os dois custos
+        csp = CSPItem.objects.filter(venda__in=vendas).aggregate(t=Sum("total_csp"))["t"] or ZERO
+        dados["csp"] = csp
+        dados["margem"] = liquido - cmv - csp
+        dados["margem_pct"] = ((liquido - cmv - csp) / liquido * 100).quantize(Decimal("0.1")) if liquido else None
     return dados
 
 

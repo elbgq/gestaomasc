@@ -33,7 +33,7 @@ DEBUG = os.getenv("DEBUG", "False") == "True"
 
 # Endereços em que o sistema responde. Os padrões cobrem o PythonAnywhere e o computador local.
 # Para acrescentar outro (ex.: domínio próprio), use no .env: HOSTS_EXTRAS=meudominio.com.br,www.meudominio.com.br
-_HOSTS_PADRAO = ["eloibgq.pythonanywhere.com", "localhost", "127.0.0.1"]
+_HOSTS_PADRAO = ["septal-zainab-unsymptomatic.ngrok-free.dev", "localhost", "127.0.0.1"]
 _HOSTS_EXTRAS = [h.strip() for h in os.getenv("HOSTS_EXTRAS", "").split(",") if h.strip()]
 ALLOWED_HOSTS = _HOSTS_PADRAO + _HOSTS_EXTRAS
 

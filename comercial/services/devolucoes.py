@@ -227,7 +227,7 @@ def registrar_devolucao_venda(venda, pedidos, dados, usuario=None):
                 referencia_id=dev.id)
             dev.valor_reembolso = restante
         elif restante > 0:
-            categoria, _ = FinanceiroCategoria.objects.get_or_create(nome="Devoluções de vendas", defaults={"tipo": "D"})
+            categoria = FinanceiroCategoria.do_comercial("Devoluções de vendas", "D")
             credito = FinanceiroPagar.objects.create(
                 data_lancamento=dev.data, data_vencimento=dev.data, contato=venda.cliente,
                 descricao=f"Crédito da devolução #{dev.id} (venda {venda.numero_formatado})",
@@ -495,7 +495,7 @@ def registrar_devolucao_compra(compra, pedidos, dados, usuario=None):
                 referencia_id=dev.id)
             dev.valor_reembolso = restante
         elif restante > 0:
-            categoria, _ = FinanceiroCategoria.objects.get_or_create(nome="Devoluções de compras", defaults={"tipo": "R"})
+            categoria = FinanceiroCategoria.do_comercial("Devoluções de compras", "R")
             credito = FinanceiroReceber.objects.create(
                 data_lancamento=dev.data, data_vencimento=dev.data, cliente=compra.fornecedor,
                 descricao=f"Crédito com fornecedor: devolução #{dev.id} (compra nota {compra.numero_formatado})",

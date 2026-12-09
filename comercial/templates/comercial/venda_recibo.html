@@ -6,34 +6,15 @@
     <h2 class="text-center">Recibo de Venda</h2>
     <hr>
 
-    <p><strong>Venda:</strong> #{{ venda.id }}</p>
+    <p><strong>Venda:</strong> #{{ venda.numero|default:venda.id }}</p>
     <p><strong>Cliente:</strong> {{ venda.cliente }}</p>
-    <p><strong>Data:</strong> {{ venda.data|date:"d/m/Y H:i" }}</p>
+    <p><strong>Data:</strong> {{ venda.data_emissao|date:"d/m/Y H:i" }}</p>
     <p><strong>Forma de Pagamento:</strong> {{ venda.get_forma_pagamento_display }}</p>
 
     <hr>
 
     <h4>Itens</h4>
-    <table class="table table-bordered table-sm">
-        <thead>
-            <tr>
-                <th>Item</th>
-                <th>Qtd</th>
-                <th>Preço</th>
-                <th>Total</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for item in itens %}
-            <tr>
-                <td>{{ item }}</td>
-                <td>{{ item.quantidade }}</td>
-                <td>R$ {{ item.preco_unitario|floatformat:2 }}</td>
-                <td>R$ {{ item.total|floatformat:2 }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    {% include "comercial/_itens_agrupados.html" %}
 
     {% if venda.desconto or venda.acrescimo %}
     <p class="text-end mb-1">Itens: R$ {{ venda.total_itens|floatformat:2 }}</p>

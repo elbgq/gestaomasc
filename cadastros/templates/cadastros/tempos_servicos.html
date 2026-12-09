@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Tempos e insumos dos serviços{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="h3">Tempos e insumos dos serviços</h1>
+        <a href="{% url 'cadastros:custo_servicos' %}" class="btn btn-outline-primary">Custo-hora dos serviços</a>
+    </div>
+
+    <p class="text-muted">
+        Tempo padrão em horas por unidade (0,5 = 30 min; 0,25 = 15 min). Insumos em R$ por unidade, só o material
+        embutido no serviço. {% if custo_hora %}Custo-hora vigente ({{ custo_hora }}): MOD R$ {{ custo_hora.custo_hora_mod|floatformat:2 }} +
+        ferramentas R$ {{ custo_hora.custo_hora_ferramentas|floatformat:2 }}.{% else %}<strong>Nenhum custo-hora informado ainda</strong>: o CSP abaixo mostra só os insumos.{% endif %}
+    </p>
+
+    <form method="get" class="row g-2 mb-3 align-items-end">
+        <div class="col-auto">
+            <label class="form-label small mb-0">Categoria</label>
+            <select name="categoria" class="form-select">
+                <option value="">Todas</option>
+                {% for c in categorias %}<option value="{{ c.pk }}" {% if categoria == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-auto form-check ms-2 mb-2">
+            <input class="form-check-input" type="checkbox" name="sem_tempo" value="1" id="sem_tempo" {% if so_sem_tempo %}checked{% endif %}>
+            <label class="form-check-label" for="sem_tempo">Só sem tempo</label>
+        </div>
+        <div class="col-auto">
+            <label class="form-label small mb-0">Valor-hora de referência (sugestão)</label>
+            <input type="text" name="valor_hora" value="{{ valor_hora }}" class="form-control" placeholder="Ex.: 136,00">
+        </div>
+        <div class="col-auto"><button class="btn btn-outline-secondary" type="submit">Filtrar</button></div>
+    </form>
+    {% if valor_hora %}
+    <div class="alert alert-light border small">
+        Sugestão = preço do serviço ÷ valor-hora de referência, arredondada a 15 minutos. É só um ponto de partida:
+        <button type="button" class="btn btn-sm btn-outline-primary ms-2" id="usar_sugestoes">Preencher os vazios com a sugestão</button>
+    </div>
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="categoria" value="{{ categoria }}">
+        {% if so_sem_tempo %}<input type="hidden" name="sem_tempo" value="1">{% endif %}
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>CodSv</th><th>Serviço</th><th>Categoria</th><th class="text-end">Preço</th>
+                        <th style="width:9rem">Tempo (h)</th>{% if valor_hora %}<th class="text-end">Sugestão</th>{% endif %}
+                        <th style="width:9rem">Insumos (R$)</th><th class="text-end">CSP atual</th><th class="text-end">Lucro bruto</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for l in linhas %}{% with s=l.servico %}
+                    <tr>
+                        <td>{{ s.codsv|default:"" }}<input type="hidden" name="servico" value="{{ s.pk }}"></td>
+                        <td>{{ s.descricao }}</td>
+                        <td class="small">{{ s.categoria|default:"—" }}</td>
+                        <td class="text-end">R$ {{ s.preco_servico|floatformat:2 }}</td>
+                        <td><input type="text" inputmode="decimal" class="form-control form-control-sm text-end campo-tempo" name="tempo_{{ s.pk }}" value="{% if s.tempo_padrao is not None %}{{ s.tempo_padrao|floatformat:"-2" }}{% endif %}" data-sugestao="{% if l.sugestao %}{{ l.sugestao|floatformat:"-2" }}{% endif %}"></td>
+                        {% if valor_hora %}<td class="text-end text-muted">{% if l.sugestao %}{{ l.sugestao|floatformat:"-2" }}{% endif %}</td>{% endif %}
+                        <td><input type="text" inputmode="decimal" class="form-control form-control-sm text-end" name="insumos_{{ s.pk }}" value="{{ s.insumos_padrao|floatformat:"2" }}"></td>
+                        <td class="text-end">R$ {{ l.csp.total|floatformat:2 }}</td>
+                        <td class="text-end">R$ {{ l.margem|floatformat:2 }}</td>
+                    </tr>
+                    {% endwith %}{% empty %}
+                    <tr><td colspan="9" class="text-center text-muted">Nenhum serviço.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if linhas %}<button class="btn btn-primary" type="submit">Gravar tempos e insumos</button>{% endif %}
+    </form>
+</div>
+<script>
+document.getElementById("usar_sugestoes")?.addEventListener("click", function () {
+    document.querySelectorAll(".campo-tempo").forEach(function (campo) {
+        if (!campo.value && campo.dataset.sugestao) campo.value = campo.dataset.sugestao;
+    });
+});
+</script>
+{% endblock %}

@@ -1,5 +1,5 @@
 from django import forms
-from . models import FinanceiroLancamento, FinanceiroPagar
+from . models import FinanceiroCategoria, FinanceiroLancamento, FinanceiroPagar
 from gestaomasc.widgets import DatePickerInput 
 from financeiro.models import FinanceiroReceber
 
@@ -26,9 +26,16 @@ class ParcelamentoCompraForm(forms.Form):
     dias_entre_parcelas = forms.IntegerField(min_value=0, initial=30)
     data_inicial = forms.DateField(required=False)
 
-  # ou o caminho correto
+# Esconde as categorias de uso exclusivo do Comercial (Compras, Receita de Vendas...) nos
+# formulários manuais; a categoria que o registro já tem continua aparecendo ao editar.
+class CategoriaManualMixin:
+    def limitar_categorias(self):
+        campo = self.fields.get("categoria")
+        if campo is not None:
+            campo.queryset = FinanceiroCategoria.para_lancamento_manual(self.instance.categoria_id).order_by("tipo", "nome")
 
-class LancamentoForm(forms.ModelForm): 
+
+class LancamentoForm(CategoriaManualMixin, forms.ModelForm):
     class Meta:
         model = FinanceiroLancamento
         fields = [
@@ -49,9 +56,10 @@ class LancamentoForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["contato"].required = True
+        self.limitar_categorias()
 
 
-class FinanceiroPagarForm(forms.ModelForm):
+class FinanceiroPagarForm(CategoriaManualMixin, forms.ModelForm):
     class Meta:
         model = FinanceiroPagar
         fields = [
@@ -69,11 +77,15 @@ class FinanceiroPagarForm(forms.ModelForm):
             'descricao': forms.TextInput(attrs={'placeholder': 'Descrição da conta'}),
             'valor': forms.NumberInput(attrs={'step': '0.01'}),
         }
-    
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.limitar_categorias()
+
 
 
 # Formulário para Contas a Receber
-class FinanceiroReceberForm(forms.ModelForm):
+class FinanceiroReceberForm(CategoriaManualMixin, forms.ModelForm):
     class Meta:
         model = FinanceiroReceber
         fields = [
@@ -97,6 +109,11 @@ class FinanceiroReceberForm(forms.ModelForm):
             'categoria': forms.Select(
                 attrs={'class': 'form-select '}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.limitar_categorias()
+
 # Formulário para quitação de títulos a receber e pagar
 class QuitacaoForm(forms.Form):
     data_pagamento = forms.DateField(

@@ -106,6 +106,13 @@ PLANO_PADRAO = [
     ("5.1.01", "Custos das vendas e serviços", "S", False),
     ("5.1.01.001", "CMV - Custo das mercadorias vendidas", "A", False),
     ("5.1.01.002", "CSP - Custo dos serviços prestados", "A", False),
+    # Custos reais da produção dos serviços. A cada venda o CSP padrão é apropriado a crédito da
+    # redutora 5.1.02.900; o saldo do grupo mostra a ociosidade (custo real - custo apropriado).
+    ("5.1.02", "Custos de produção dos serviços", "S", False),
+    ("5.1.02.001", "Mão de obra direta (salários e encargos dos técnicos)", "A", False),
+    ("5.1.02.002", "Depreciação e manutenção de ferramentas e equipamentos", "A", False),
+    ("5.1.02.003", "Insumos aplicados nos serviços", "A", False),
+    ("5.1.02.900", "(-) Custos apropriados aos serviços prestados", "A", True),
 
     ("6", "DESPESAS", "S", False),
     ("6.1", "Despesas operacionais", "S", False),
@@ -149,6 +156,11 @@ PLANO_PADRAO = [
 # (palavras que precisam aparecer no nome, código da conta). A primeira que casar vale.
 SUGESTAO_POR_NOME = [
     (("devoluc",), "4.2.01.001"),
+    (("mao", "obra"), "5.1.02.001"),
+    (("salari", "tecnic"), "5.1.02.001"),
+    (("encargo", "tecnic"), "5.1.02.001"),
+    (("ferrament",), "5.1.02.002"),
+    (("insumo",), "5.1.02.003"),
     (("cmv",), "5.1.01.001"),
     (("custo", "mercador"), "5.1.01.001"),
     (("csp",), "5.1.01.002"),

@@ -173,6 +173,9 @@ def titulo_reclassificar(request, tipo, pk):
         raise Http404("Título não encontrado")
 
     categorias = FinanceiroCategoria.objects.filter(tipo=titulo.tipo).order_by("nome")
+    # Título manual ou de lançamento não pode ir para uma categoria exclusiva do Comercial
+    if titulo.origem in ("MANUAL", "LANCAMENTO"):
+        categorias = categorias.filter(pk__in=FinanceiroCategoria.para_lancamento_manual(titulo.categoria_id))
 
     if request.method == "POST":
         categoria = categorias.filter(pk=request.POST.get("categoria")).first()

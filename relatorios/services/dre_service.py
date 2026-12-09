@@ -1,6 +1,6 @@
 from decimal import Decimal
 from django.db.models import Sum
-from comercial.models import VendaItem, CMVItem, Venda, Devolucao, DevolucaoItem
+from comercial.models import VendaItem, CMVItem, CSPItem, Venda, Devolucao, DevolucaoItem
 from financeiro.models import FinanceiroCategoria, FinanceiroLancamento, FinanceiroPagar, FinanceiroReceber
 
 GRUPOS_DRE = {codigo for codigo, _ in FinanceiroCategoria.GRUPO_DRE_CHOICES}
@@ -156,6 +156,14 @@ def dre_por_periodo(data_inicio, data_fim):
     custos_lancados = g("CUSTOS")
     custo_total = cmv + custos_lancados
 
+    # CSP padrão das vendas de serviços (comercial/csp.py). Só detalha os custos: como na contabilidade
+    # (D CSP / C custos apropriados), o total continua sendo o custo real lançado; a diferença entre o
+    # lançado e o apropriado é a ociosidade (ou o ajuste de tempos e custo-hora).
+    csp = CSPItem.objects.filter(
+        venda__status="finalizada", data__date__gte=data_inicio, data__date__lte=data_fim
+    ).aggregate(t=Sum("total_csp"))["t"] or Decimal("0")
+    custos_nao_apropriados = custos_lancados - csp
+
     lucro_bruto = receita_liquida - custo_total
 
     # ============================
@@ -203,6 +211,8 @@ def dre_por_periodo(data_inicio, data_fim):
         "cmv_vendas": cmv_vendas,
         "cmv_devolucoes": cmv_devolucoes,
         "custos_lancados": custos_lancados,
+        "csp": csp,
+        "custos_nao_apropriados": custos_nao_apropriados,
         "custo_total": custo_total,
         "lucro_bruto": lucro_bruto,
         

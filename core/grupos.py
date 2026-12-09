@@ -17,6 +17,8 @@ GRUPOS_PADRAO = {
     "Gerente": [
         "cadastros.*", "comercial.*", "financeiro.*", "relatorios.*",
         "-financeiro.delete_*",
+        # Custo-hora e tempos dos serviços (CSP) são só do Administrador
+        "-cadastros.definir_custo_servicos",
         # No Painel o Gerente vê só Vendas e Estoque (as telas do Financeiro continuam liberadas)
         "-relatorios.painel_financeiro", "-relatorios.painel_clientes",
     ],
@@ -38,6 +40,8 @@ GRUPOS_PADRAO = {
     ],
     "Financeiro": [
         "cadastros.view_contato", "cadastros.view_produto", "cadastros.view_servico",
+        # Cadastra contato novo pelo modal do Novo lançamento (só incluir; editar continua com Cadastros)
+        "cadastros.add_contato",
         "comercial.view_venda", "comercial.view_compra",
         "financeiro.*", "relatorios.*",
         "-relatorios.painel_vendas", "-relatorios.painel_estoque", "-relatorios.painel_clientes",

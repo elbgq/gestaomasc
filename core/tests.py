@@ -153,8 +153,12 @@ class AcessoPorPerfilTest(TestCase):
         for rota in ("financeiro:titulo_list", "financeiro:caixa_historico", "relatorios:dre",
                      "comercial:venda_list"):
             self.assertEqual(self.client.get(reverse(rota)).status_code, 200, rota)
-        for rota in ("comercial:venda_create", "cadastros:contato_create"):
-            self.assertEqual(self.client.get(reverse(rota)).status_code, 403, rota)
+        for rota in ("comercial:venda_create", "cadastros:contato_update"):
+            kwargs = {"args": [1]} if rota == "cadastros:contato_update" else {}
+            self.assertEqual(self.client.get(reverse(rota, **kwargs)).status_code, 403, rota)
+        # Cadastra contato novo, inclusive pelo modal do Novo lançamento
+        self.assertEqual(self.client.get(reverse("cadastros:contato_create")).status_code, 200)
+        self.assertContains(self.client.get(reverse("financeiro:lancamento_create")), 'id="modalNovoContato"')
 
     def test_telas_sem_parametro_abrem_para_cada_perfil(self):
         # Nenhuma tela pode dar erro 500 por causa do menu ou dos botões condicionados

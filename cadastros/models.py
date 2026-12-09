@@ -140,6 +140,14 @@ class Servico(models.Model):
     preco_maximo = models.DecimalField('Preço máximo', max_digits=10, decimal_places=2, null=True, blank=True)
     ano_tabela = models.PositiveSmallIntegerField('Ano da tabela', null=True, blank=True)
     data_reajuste = models.DateField('Último reajuste', null=True, blank=True)
+    # Custo padrão do serviço (CSP): horas de mão de obra por unidade e insumos embutidos no serviço
+    # (fita, conectores, buchas...). Material vendido ao cliente como produto fica no CMV, não aqui.
+    tempo_padrao = models.DecimalField('Tempo padrão (h)', max_digits=6, decimal_places=2, null=True, blank=True,
+                                       validators=[MinValueValidator(Decimal('0'))],
+                                       help_text='Horas de mão de obra por unidade do serviço')
+    insumos_padrao = models.DecimalField('Insumos padrão (R$)', max_digits=10, decimal_places=2, default=Decimal('0'),
+                                         validators=[MinValueValidator(Decimal('0'))],
+                                         help_text='Material de consumo embutido em cada unidade do serviço')
 
     class Meta:
         verbose_name = 'Serviço'
@@ -150,6 +158,56 @@ class Servico(models.Model):
 
     def __str__(self):
         return self.descricao
+
+
+# Custo-hora dos serviços por mês (competência). Vale a partir do mês informado até o próximo registro.
+class CustoHoraServico(models.Model):
+    competencia = models.DateField('Competência', unique=True, help_text='Primeiro dia do mês')
+    custo_mod_mensal = models.DecimalField('Custo mensal da mão de obra (R$)', max_digits=12, decimal_places=2,
+                                           validators=[MinValueValidator(Decimal('0'))],
+                                           help_text='Salários, encargos, provisões e benefícios dos técnicos')
+    horas_produtivas = models.DecimalField('Horas produtivas no mês', max_digits=8, decimal_places=2,
+                                           validators=[MinValueValidator(Decimal('0.01'))],
+                                           help_text='Horas realmente aplicadas em serviços (sem deslocamento, espera...)')
+    custo_ferramentas_mensal = models.DecimalField('Custo mensal das ferramentas (R$)', max_digits=12, decimal_places=2,
+                                                   default=Decimal('0'), validators=[MinValueValidator(Decimal('0'))],
+                                                   help_text='Depreciação e manutenção de ferramentas e equipamentos')
+    observacao = models.CharField('Observação', max_length=255, blank=True, default='')
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Custo-hora dos serviços'
+        verbose_name_plural = 'Custos-hora dos serviços'
+        ordering = ['-competencia']
+        permissions = [("definir_custo_servicos", "Pode definir o custo-hora e os tempos dos serviços")]
+
+    def __str__(self):
+        return self.competencia.strftime('%m/%Y')
+
+    def save(self, *args, **kwargs):
+        self.competencia = self.competencia.replace(day=1)
+        super().save(*args, **kwargs)
+
+    @property
+    def custo_hora_mod(self):
+        return (self.custo_mod_mensal / self.horas_produtivas).quantize(Decimal('0.0001'), ROUND_HALF_UP)
+
+    @property
+    def custo_hora_ferramentas(self):
+        return (self.custo_ferramentas_mensal / self.horas_produtivas).quantize(Decimal('0.0001'), ROUND_HALF_UP)
+
+    @property
+    def custo_hora_total(self):
+        return self.custo_hora_mod + self.custo_hora_ferramentas
+
+    @classmethod
+    def vigente(cls, data=None):
+        # Registro do mês da data ou o último anterior a ele
+        from django.utils import timezone
+        data = data or timezone.localdate()
+        if hasattr(data, 'date') and callable(data.date):
+            data = timezone.localdate(data) if timezone.is_aware(data) else data.date()
+        return cls.objects.filter(competencia__lte=data.replace(day=1)).order_by('-competencia').first()
 
 
 # Histórico dos reajustes de preço feitos pela tabela

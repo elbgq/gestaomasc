@@ -140,6 +140,12 @@ class CompraTests(BaseComercialTest):
         self.assertEqual(resp.status_code, 404)
 
 
+    def test_telas_de_compra_avisam_que_e_so_mercadoria_para_revenda(self):
+        for nome in ("compra_list", "compra_criar", "compras_importar"):
+            html = self.client.get(reverse(f"comercial:{nome}")).content.decode()
+            self.assertIn("mercadorias para revenda", html, nome)
+            self.assertIn("Financeiro → Novo lançamento", html, nome)
+
 class VendaTests(BaseComercialTest):
     def test_finalizar_venda_avista(self):
         self.dar_entrada(10)
@@ -736,6 +742,50 @@ class EscolherItemVendaTests(BaseComercialTest):
         html = self.client.get(reverse("comercial:venda_editar", args=[venda.id])).content.decode()
         self.assertIn(f'<option value="{self.produto.id}" selected>P1 - Produto 1</option>', html)
 
+
+    def _venda_com_produto_e_servico(self):
+        from cadastros.models import Servico
+        self.dar_entrada(5)
+        venda = self.criar_venda(quantidade=2)
+        servico = Servico.objects.create(codsv="SV001", descricao="Instalar tomada", unidade="UN")
+        VendaItem.objects.create(venda=venda, servico=servico, quantidade=1,
+                                 preco_unitario=Decimal("65.00"))
+        return venda
+
+    def test_detalhe_da_venda_tem_coluna_item_sem_none(self):
+        venda = self._venda_com_produto_e_servico()
+        html = self.client.get(reverse("comercial:venda_detalhe", args=[venda.id])).content.decode()
+        self.assertIn("<th>Item</th>", html)
+        self.assertNotIn("<th>Produto</th>", html)
+        self.assertNotIn("<th>Serviço</th>", html)
+        self.assertIn("P1 - Produto 1", html)
+        self.assertIn("SV001 - Instalar tomada", html)
+        self.assertNotIn("None", html)
+        # Mercadorias e serviços em blocos separados, com subtotal
+        self.assertIn('<h5 class="mt-3 mb-2">Mercadorias</h5>', html)
+        self.assertIn('<h5 class="mt-3 mb-2">Serviços</h5>', html)
+        self.assertLess(html.index("P1 - Produto 1"), html.index('<h5 class="mt-3 mb-2">Serviços</h5>'))
+        self.assertLess(html.index('<h5 class="mt-3 mb-2">Serviços</h5>'), html.index("SV001 - Instalar tomada"))
+        grupos = self.client.get(reverse("comercial:venda_detalhe", args=[venda.id])).context["grupos"]
+        self.assertEqual(grupos["subtotal_mercadorias"], Decimal("40.00"))
+        self.assertEqual(grupos["subtotal_servicos"], Decimal("65.00"))
+
+    def test_venda_so_com_produtos_nao_mostra_bloco_servicos(self):
+        self.dar_entrada(5)
+        venda = self.criar_venda(quantidade=2)
+        for nome in ("venda_detalhe", "venda_recibo"):
+            html = self.client.get(reverse(f"comercial:{nome}", args=[venda.id])).content.decode()
+            self.assertIn('<h5 class="mt-3 mb-2">Mercadorias</h5>', html)
+            self.assertNotIn('<h5 class="mt-3 mb-2">Serviços</h5>', html)
+
+    def test_recibo_mostra_item_sem_none(self):
+        venda = self._venda_com_produto_e_servico()
+        html = self.client.get(reverse("comercial:venda_recibo", args=[venda.id])).content.decode()
+        self.assertIn("P1 - Produto 1", html)
+        self.assertIn("SV001 - Instalar tomada", html)
+        self.assertIn("Subtotal mercadorias", html)
+        self.assertIn("Subtotal serviços", html)
+        self.assertNotIn("None", html)
 
 class CorrigirSaldosEstoqueTests(TestCase):
     def test_simula_e_depois_corrige_saldo_dobrado(self):

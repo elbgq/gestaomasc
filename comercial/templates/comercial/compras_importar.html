@@ -3,6 +3,11 @@
 
 {% block content %}
 <h2>Importar Compra (CSV ou XML)</h2>
+<div class="alert alert-info py-2 mt-3" role="note">
+    <i class="bi bi-info-circle-fill"></i>
+    Somente <strong>mercadorias para revenda</strong>. Bens de uso próprio (imobilizado), material de consumo e serviços
+    vão em <strong>Financeiro → Novo lançamento</strong> ou <strong>Contas a pagar</strong>.
+</div>
 
 <form method="post" enctype="multipart/form-data" action="{% url 'comercial:compras_importar' %}" class="mt-4">
     {% csrf_token %}

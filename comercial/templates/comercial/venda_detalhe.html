@@ -9,7 +9,7 @@
     <!-- Dados da venda -->
     <div class="card shadow-sm p-4 mb-4">
         <h4 class="mb-3">Informações Gerais</h4>
-        <p><strong>Cliente:</strong> {{ venda.cliente }}</p>
+        <p><strong>Cliente:</strong> {{ venda.cliente|default:"—" }}</p>
         <p><strong>CPF/CNPJ:</strong> {{ venda.cliente.documento|default:"não informado" }}</p>
         <p><strong>Venda nº:</strong> {{ venda.numero_formatado }}</p>
         <p><strong>Data de Emissão:</strong> {{ venda.data_emissao|date:"d/m/Y H:i" }}</p>
@@ -32,28 +32,10 @@
     <!-- Itens -->
     <div class="card shadow-sm p-4 mb-4">
         <h4>Itens da Venda</h4>
-        <table class="table table-bordered table-sm">
-            <thead>
-                <tr>
-                    <th>Produto</th>
-                    <th>Serviço</th>
-                    <th>Quantidade</th>
-                    <th>Preço Unitário</th>
-                    <th>Total</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for item in itens %}
-                <tr>
-                    <td>{{ item.produto }}</td>
-                    <td>{{ item.servico }}</td>
-                    <td>{{ item.quantidade }}</td>
-                    <td>R$ {{ item.preco_unitario|floatformat:2 }}</td>
-                    <td>R$ {{ item.total|floatformat:2 }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        {% include "comercial/_itens_agrupados.html" %}
+        {% if venda.desconto %}<p class="text-end mb-1">(-) Desconto na venda: R$ {{ venda.desconto|floatformat:2 }}</p>{% endif %}
+        {% if venda.acrescimo %}<p class="text-end mb-1">(+) Acréscimo na venda: R$ {{ venda.acrescimo|floatformat:2 }}</p>{% endif %}
+        <p class="text-end fw-bold mb-0">Total da venda: R$ {{ venda.total|floatformat:2 }}</p>
     </div>
 
     <!-- Resumo financeiro -->
@@ -61,8 +43,15 @@
         <h4 class="mb-3">Resumo Financeiro</h4>
 
         <p><strong>CMV:</strong> R$ {{ cmv_total|floatformat:2 }}</p>
-        <p><strong>Lucro Bruto:</strong> R$ {{ lucro|floatformat:2 }}</p>
-        <p><strong>Margem:</strong> {{ margem|floatformat:2 }}%</p>
+        <p><strong>CSP (custo dos serviços):</strong> R$ {{ csp_total|floatformat:2 }}</p>
+        <p><strong>Lucro Bruto:</strong> R$ {{ lucro_bruto|floatformat:2 }}</p>
+        {% if margem is not None %}<p><strong>Margem:</strong> {{ margem|floatformat:2 }}%</p>{% endif %}
+        {% if servicos_sem_custo %}
+        <div class="alert alert-warning mb-0 py-2">
+            CSP incompleto: {% for s in servicos_sem_custo %}{{ s.codsv|default:"" }} {{ s.descricao }}{% if not forloop.last %}; {% endif %}{% endfor %}.
+            Informe o tempo padrão do serviço e o custo-hora do mês em Cadastros &gt; Custo dos serviços e finalize a venda de novo (ou rode o comando recalcular_csp).
+        </div>
+        {% endif %}
     </div>
     <hr>
 

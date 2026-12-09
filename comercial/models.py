@@ -56,11 +56,7 @@ class Compra(models.Model):
 
     @property
     def categoria_financeira(self):
-        categoria, _ = FinanceiroCategoria.objects.get_or_create(
-            nome="Compras",
-            defaults={"tipo": "D"}
-        )
-        return categoria
+        return FinanceiroCategoria.do_comercial("Compras", "D")
 
     def marcar_confirmada(self):
         self.confirmada = True
@@ -420,6 +416,8 @@ class Venda(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="rascunho",)
     observacoes = models.TextField(blank=True, null=True)
     cmv = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    # Custo padrão dos serviços prestados (ver cadastros/custos_servico.py), calculado na finalização
+    csp = models.DecimalField("CSP", max_digits=10, decimal_places=2, default=0)
     forma_pagamento = models.CharField(max_length=20, choices=PAGAR_CHOICES,
         null=True, blank=True, default="avista")
     vendedor = models.ForeignKey(Contato, on_delete=models.PROTECT, null=True,
@@ -512,6 +510,34 @@ class CMVItem(models.Model):
     def __str__(self):
         return f"CMV {self.produto} - {self.quantidade} un"
     
+
+class CSPItem(models.Model):
+    # Custo padrão de cada item de serviço da venda, congelado na finalização (como o CMVItem)
+    venda = models.ForeignKey("comercial.Venda", on_delete=models.CASCADE, related_name="csp_itens")
+    item = models.ForeignKey("comercial.VendaItem", on_delete=models.CASCADE, related_name="csp_itens")
+    servico = models.ForeignKey("cadastros.Servico", on_delete=models.PROTECT)
+
+    quantidade = models.DecimalField(max_digits=10, decimal_places=3)
+    horas = models.DecimalField("Horas", max_digits=10, decimal_places=3, default=0)
+    custo_hora_mod = models.DecimalField("Custo-hora MOD", max_digits=12, decimal_places=4, default=0)
+    custo_hora_ferramentas = models.DecimalField("Custo-hora ferramentas", max_digits=12, decimal_places=4, default=0)
+    custo_mod = models.DecimalField("Mão de obra", max_digits=12, decimal_places=2, default=0)
+    custo_ferramentas = models.DecimalField("Ferramentas", max_digits=12, decimal_places=2, default=0)
+    custo_insumos = models.DecimalField("Insumos", max_digits=12, decimal_places=2, default=0)
+    total_csp = models.DecimalField("CSP", max_digits=12, decimal_places=2, default=0)
+    # Sem tempo padrão ou sem custo-hora: o custo fica incompleto e a venda mostra o aviso
+    incompleto = models.BooleanField(default=False)
+
+    data = models.DateTimeField()  # data da venda
+
+    class Meta:
+        ordering = ["data"]
+        verbose_name = "CSP do item"
+        verbose_name_plural = "CSP dos itens"
+
+    def __str__(self):
+        return f"CSP {self.servico} - {self.quantidade}"
+
 
 #===============================================
 # META DE FATURAMENTO (Painel)

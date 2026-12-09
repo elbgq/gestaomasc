@@ -131,12 +131,13 @@ def montar_compra(compra):
 
 
 #====================================
-# VENDA (RECEITA + CMV)
+# VENDA (RECEITA + CMV + CSP)
 #====================================
 
 def montar_venda(venda):
     # D Clientes / C Receita (mercadorias e serviços) / D Desconto / C Acréscimo  +  D CMV / C Estoque
-    from comercial.models import CMVItem
+    #   +  D CSP / C Custos apropriados aos serviços
+    from comercial.models import CMVItem, CSPItem
 
     if venda.status != "finalizada":
         return None
@@ -164,6 +165,10 @@ def montar_venda(venda):
     m.add("ACRESCIMO_VENDA", "C", acrescimo, "Acréscimo da venda")
     m.add("CMV", "D", cmv, "Custo das mercadorias vendidas")
     m.add("ESTOQUE", "C", cmv, "Baixa do estoque")
+    # CSP padrão dos serviços (comercial/csp.py) contra a redutora dos custos de produção dos serviços
+    csp = _q(CSPItem.objects.filter(venda=venda).aggregate(t=Sum("total_csp"))["t"])
+    m.add("CSP", "D", csp, "Custo dos serviços prestados")
+    m.add("CSP_APROPRIADO", "C", csp, "Mão de obra, ferramentas e insumos apropriados")
     if not m.partidas:
         return None
     historico = f"Venda {venda.numero_formatado} para {venda.cliente.nome}"

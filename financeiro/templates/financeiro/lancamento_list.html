@@ -15,6 +15,45 @@
         </a>{% endif %}
     </div>
 
+    <!-- Orientação: o que lançar aqui -->
+    <div class="alert alert-info py-2" role="note">
+        <div class="d-flex gap-2 align-items-start">
+            <i class="bi bi-info-circle-fill mt-1"></i>
+            <div class="w-100">
+                <strong>Lance aqui só o que não vem do Comercial:</strong> despesas e receitas avulsas da empresa.
+                Vendas, compras de mercadorias e devoluções já entram sozinhas.
+                <details class="mt-1">
+                    <summary class="fw-semibold">Ver o que lançar aqui e o que não lançar</summary>
+                    <div class="row mt-2 small">
+                        <div class="col-md-6">
+                            <p class="fw-semibold mb-1 text-success">✔ Lance aqui</p>
+                            <ul class="mb-2">
+                                <li><strong>Despesas do dia a dia:</strong> aluguel, energia, água, internet, telefone, salários e encargos, pró-labore, impostos e taxas, tarifas bancárias, combustível, material de escritório e de consumo, serviços contratados (contador, manutenção, frete).</li>
+                                <li><strong>Bens de uso próprio (imobilizado):</strong> ferramentas, equipamentos, móveis, computadores. Use uma categoria ligada ao imobilizado (conta 1.2.01) e com o Grupo DRE vazio, para não virar despesa no DRE.</li>
+                                <li><strong>Receitas que não são vendas:</strong> rendimentos e juros recebidos, aluguel recebido, reembolsos.</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <p class="fw-semibold mb-1 text-danger">✘ Não lance aqui</p>
+                            <ul class="mb-2">
+                                <li><strong>Vendas</strong> de produtos e serviços: Comercial → Vendas.</li>
+                                <li><strong>Compras de mercadorias para revenda:</strong> Comercial → Compras.</li>
+                                <li><strong>Devoluções</strong> de venda ou de compra: Comercial → Devoluções.</li>
+                                <li><strong>CMV e CSP:</strong> o sistema calcula ao finalizar a venda.</li>
+                                <li><strong>Sangria e reforço de caixa:</strong> Financeiro → Caixa.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <p class="small mb-0">
+                        O lançamento cria uma conta a pagar (despesa) ou a receber (receita) com vencimento na própria data.
+                        O pagamento ou recebimento é baixado depois, em Contas a pagar ou Contas a receber.
+                        Para uma conta com vencimento futuro ou parcelada, registre direto em Contas a pagar ou Contas a receber.
+                    </p>
+                </details>
+            </div>
+        </div>
+    </div>
+
     <!-- NAV TABS -->
     <ul class="nav nav-tabs" id="lancamentoTabs" role="tablist">
         <li class="nav-item" role="presentation">

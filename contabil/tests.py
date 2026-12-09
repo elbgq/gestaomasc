@@ -447,6 +447,11 @@ class TelasLancamentoTests(TestCase):
         self.assertEqual(ler_valor("R$ 10,5"), D("10.5"))
         self.assertIsNone(ler_valor(""))
 
+    def test_novo_lancamento_orienta_o_que_lancar(self):
+        html = self.client.get(reverse("contabil:lancamento_criar")).content.decode()
+        self.assertIn("Lance aqui só o que o sistema não contabiliza sozinho", html)
+        self.assertIn("6.1.01.011 Depreciação", html)
+
     def test_tela_abre(self):
         resp = self.client.get(reverse("contabil:lancamento_criar"))
         self.assertContains(resp, "Gravar lançamento")
