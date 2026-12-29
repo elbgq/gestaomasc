@@ -99,7 +99,7 @@
             <div class="collapse" id="menuFinanceiro">
                 <ul class="nav flex-column ms-3">
                     {% if ver_categorias %}<li><a class="nav-link text-white" href="{% url 'financeiro:categoria_list' %}">Categorias</a></li>{% endif %}
-                    {% if ver_lancamentos %}<li><a class="nav-link text-white" href="{% url 'financeiro:lancamento_list' %}">Lançamentos</a></li>{% endif %}
+                    {% if ver_lancamentos %}<li><a class="nav-link text-white" href="{% url 'financeiro:lancamento_list' %}">Lançamentos Operacional</a></li>{% endif %}
                     {% if ver_receber %}<li><a class="nav-link text-white" href="{% url 'financeiro:receber_list' %}">Contas a Receber</a></li>{% endif %}
                     {% if ver_pagar %}<li><a class="nav-link text-white" href="{% url 'financeiro:contas_pagar_lista' %}">Contas a Pagar</a></li>{% endif %}
                     {% if ver_titulos %}<li><a class="nav-link text-white" href="{% url 'financeiro:titulo_list' %}">Titulos</a></li>{% endif %}
@@ -139,7 +139,7 @@
             <div class="collapse" id="menuContabil">
                 <ul class="nav flex-column ms-3">
                     {% if ver_plano_contas %}<li><a class="nav-link text-white" href="{% url 'contabil:plano_contas' %}">Plano de contas</a></li>{% endif %}
-                    {% if ver_lancamento_contabil %}<li><a class="nav-link text-white" href="{% url 'contabil:lancamento_criar' %}">Novo lançamento</a></li>{% endif %}
+                    {% if ver_lancamento_contabil %}<li><a class="nav-link text-white" href="{% url 'contabil:lancamento_criar' %}">Lançamento Contábil</a></li>{% endif %}
                     {% if ver_relatorios_contabeis %}
                     <li><a class="nav-link text-white" href="{% url 'contabil:diario' %}">Livro Diário</a></li>
                     <li><a class="nav-link text-white" href="{% url 'contabil:razao' %}">Razão</a></li>
